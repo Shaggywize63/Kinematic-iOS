@@ -118,18 +118,39 @@ final class DistributionViewModel: ObservableObject {
 
     /// Places a dealer-direct order (saved on the phone first, sent straight away,
     /// queued when offline). Mirrors `submit` but carries distributor_id + nil outlet.
-    func submitDealer(distributorId: String, dealerName: String?, idempotencyKey: String) async -> DistributionSync.SubmitOutcome? {
+    ///
+    /// Custom-order clients (Vanrakshak) may pass `customItems` (ad-hoc typed
+    /// lines) and/or a typed `dealerName` with a nil `distributorId`. The catalogue
+    /// cart (`items`) and the custom lines may each be empty, but not both.
+    /// `client_total` includes the custom lines (price×qty×(1+gst%)) so it matches
+    /// the server total, which adds the same custom lines before its anti-tamper check.
+    func submitDealer(distributorId: String?, dealerName: String?,
+                      customItems: [CustomLineInput] = [], idempotencyKey: String) async -> DistributionSync.SubmitOutcome? {
         if submitting { return nil }
         let items = cartQty.compactMap { (skuId, qty) -> CartLineInput? in
             guard qty > 0 else { return nil }
             return CartLineInput(sku_id: skuId, qty: qty, uom: nil)
         }
-        guard !items.isEmpty else { submitError = "Cart is empty"; return nil }
+        guard !items.isEmpty || !customItems.isEmpty else { submitError = "Add at least one item"; return nil }
+        // A picked dealer must be priced (preview) before placing, exactly as before.
+        if !items.isEmpty && preview == nil { submitError = "Preview the order first"; return nil }
         submitting = true; submitError = nil
         defer { submitting = false }
-        let total = preview?.totals.grand_total
-        let input = OrderInput(outlet_id: nil, distributor_id: distributorId, visit_id: nil, items: items, gps: nil, notes: nil, client_total: total)
-        let outcome = await DistributionSync.shared.recordOrder(input: input, clientTotal: total ?? 0, outletName: dealerName,
+        let catalogueTotal = preview?.totals.grand_total ?? 0
+        let customTotal = customItems.reduce(0.0) { $0 + $1.unit_price * Double($1.qty) * (1 + $1.gst_rate / 100.0) }
+        let grand = ((catalogueTotal + customTotal) * 100).rounded() / 100
+        let input = OrderInput(
+            outlet_id: nil,
+            distributor_id: distributorId,
+            visit_id: nil,
+            items: items,
+            gps: nil,
+            notes: nil,
+            client_total: grand,
+            custom_items: customItems.isEmpty ? nil : customItems,
+            dealer_name: distributorId == nil ? dealerName : nil
+        )
+        let outcome = await DistributionSync.shared.recordOrder(input: input, clientTotal: grand, outletName: dealerName,
                                                                 visitId: nil, idempotencyKey: idempotencyKey)
         switch outcome {
         case .synced, .queued:
