@@ -37,6 +37,12 @@ a field without the gate WILL be reverted.
 - Xcode 26 / iOS 26 toolchain. CI builds via fastlane.
 
 ## Release — version bumps
+- **Every PR that changes app code bumps the marketing version to the next
+  patch** (1.3.13 -> 1.3.14) with `./bump_version.sh patch`, before it is
+  merged. Not "when we remember at release time": a build that reaches
+  TestFlight on a version already approved is rejected ("pre-release train
+  closed"), and working out afterwards which merge should have carried the bump
+  is far more painful than one line per PR.
 - NEVER hand-edit `MARKETING_VERSION` in the Xcode project. Doing so
   repeatedly broke TestFlight uploads: a version that wasn't higher than
   the last approved one ("pre-release train closed") and app/widget
