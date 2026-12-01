@@ -135,7 +135,12 @@ struct DashboardLeadsMapCard: View {
         let built: [LeadPin] = leads.compactMap { lead in
             guard let lat = lead.latitude, let lon = lead.longitude,
                   !(lat == 0 && lon == 0) else { return nil }
-            return LeadPin(id: lead.id, name: lead.displayName, coord: CLLocationCoordinate2D(latitude: lat, longitude: lon), industry: lead.industry)
+            // Title the pin by the COMPANY (the customer) when the lead has one — the same "company,
+            // not the contact person" rule as the web map — falling back to the person for a lead with
+            // no company (e.g. B2C). The geo payload has no server display_name, so use `company`.
+            let company = lead.company?.trimmingCharacters(in: .whitespaces)
+            let pinName = (company?.isEmpty == false) ? company! : lead.displayName
+            return LeadPin(id: lead.id, name: pinName, coord: CLLocationCoordinate2D(latitude: lat, longitude: lon), industry: lead.industry)
         }
         await MainActor.run {
             pins = built

@@ -16,6 +16,16 @@ struct CartLineInput: Codable, Identifiable {
     let uom: String?
 }
 
+/// An ad-hoc / custom order line: a typed product name + manual price + qty +
+/// GST%, not resolved from the catalogue. Sent only for custom-order-enabled
+/// clients (Vanrakshak). Mirrors the backend `custom_items[]` contract.
+struct CustomLineInput: Codable {
+    let product_name: String
+    let qty: Int
+    let unit_price: Double
+    let gst_rate: Double
+}
+
 struct OrderInput: Codable {
     // Dealer-direct orders (the distributor is the customer) carry no outlet, so
     // outlet_id is nil and distributor_id is set. Swift's synthesized encoder omits
@@ -28,6 +38,13 @@ struct OrderInput: Codable {
     let gps: GeoPoint?
     let notes: String?
     let client_total: Double?
+    // Custom-order extensions (Vanrakshak). Nil → omitted from the POST, so the
+    // catalogue-only flow is byte-for-byte unchanged for every other tenant.
+    //  • custom_items: ad-hoc typed lines alongside (or instead of) `items`.
+    //  • dealer_name: a dealer typed by name instead of a picked distributor_id;
+    //    the backend resolves/creates it.
+    var custom_items: [CustomLineInput]? = nil
+    var dealer_name: String? = nil
 }
 
 struct OrderTotals: Codable {
