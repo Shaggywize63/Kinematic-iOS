@@ -88,7 +88,26 @@ final class LeadFieldOverridesModel: ObservableObject {
         let label: String?
         let required: Bool?
         let hidden: Bool?
+        /// Place of this field in the entity's ONE form order, shared with the custom
+        /// fields (their `position`). Written by the web Settings -> Custom Fields
+        /// whenever an admin reorders; every built-in and custom field is renumbered
+        /// together, so the numbers are directly comparable. Only universal
+        /// (`lead.key`) entries carry it. Nil = the admin never placed this field.
+        let order: Int?
+
+        /// Explicit init so the three existing call sites (and the unit tests) keep
+        /// compiling unchanged now that a fourth property exists.
+        init(label: String? = nil, required: Bool? = nil, hidden: Bool? = nil, order: Int? = nil) {
+            self.label = label
+            self.required = required
+            self.hidden = hidden
+            self.order = order
+        }
     }
+
+    /// Order given to a form row the admin never placed: after everything they
+    /// did place. Mirrors the web `UNORDERED_LAST`.
+    static let formOrderLast = 100_000
 
     /// Pull the per-tenant overrides + business_type once. Routes through
     /// CRMService.getCRMSettings() so we reuse the project's auth +
@@ -143,10 +162,13 @@ final class LeadFieldOverridesModel: ObservableObject {
             var label: String?
             var required: Bool?
             var hidden: Bool?
+            var order: Int?
             if case let .string(s)? = props["label"]    { label = s }
             if case let .bool(b)?   = props["required"] { required = b }
             if case let .bool(b)?   = props["hidden"]   { hidden = b }
-            out[key] = FieldOverride(label: label, required: required, hidden: hidden)
+            // JSON numbers decode as .number(Double); the stored value is an integer.
+            if case let .number(n)? = props["order"]    { order = Int(n) }
+            out[key] = FieldOverride(label: label, required: required, hidden: hidden, order: order)
         }
         overrides = out
         b2cMerged = buildMerged(for: true, from: out)
@@ -195,6 +217,7 @@ final class LeadFieldOverridesModel: ObservableObject {
                 label: scoped?.label ?? uni?.label,
                 required: scoped?.required ?? uni?.required,
                 hidden: scoped?.hidden ?? uni?.hidden,
+                order: scoped?.order ?? uni?.order,
             )
         }
         return out
@@ -223,6 +246,30 @@ final class LeadFieldOverridesModel: ObservableObject {
     }
     func requiredFor(_ key: String, defaultRequired: Bool, isB2C: Bool) -> Bool {
         lookup(key, isB2C: isB2C)?.required ?? defaultRequired
+    }
+
+    /// Has the admin put the lead form's fields in an explicit order? True once any
+    /// universal `lead.<key>` entry carries a numeric `order`. Mirrors the web
+    /// `hasFormOrder`: until it is true every form renders in its built-in sequence,
+    /// so a tenant that never reordered is completely unchanged.
+    var hasFormOrder: Bool {
+        overrides.contains { key, value in
+            key.hasPrefix("lead.") && !key.contains("@") && value.order != nil
+        }
+    }
+
+    /// This field's place in the admin's form order, or nil when they never placed it.
+    func orderFor(_ key: String, isB2C: Bool) -> Int? {
+        lookup(key, isB2C: isB2C)?.order
+    }
+
+    /// Order for a block that renders SEVERAL built-ins (the B2B group, the address
+    /// group): the earliest order among the ones actually visible. Mirrors the web
+    /// `earliestOrder` helper in crm/leads/new/page.tsx.
+    func earliestOrder(_ keys: [String], isB2C: Bool) -> Int? {
+        keys.filter { !isHidden($0, isB2C: isB2C) }
+            .compactMap { orderFor($0, isB2C: isB2C) }
+            .min()
     }
 
     /// True only when an admin EXPLICITLY marked the field required (persisted `required: true`), as

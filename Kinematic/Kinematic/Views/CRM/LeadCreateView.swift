@@ -511,6 +511,8 @@ struct LeadCreateView: View {
                     // (`lead_form.address_on_b2b`). Deferred until the settings have loaded.
                     if fieldOverrides.didLoad && b2bAddressEnabled {
                         addressSection
+                    } else if fieldOverrides.didLoad {
+                        cityOnlySection
                     }
                 } else {
                     // Business Details on a B2C lead — only when an admin
@@ -965,6 +967,34 @@ struct LeadCreateView: View {
         longitude = f.longitude
     }
 
+    /// City (and State) on their own, for a lead whose form has no address block —
+    /// a B2B client that left `lead_form.address_on_b2b` off. City still belongs on
+    /// every lead: the per-user city scope filters every lead row, B2B or B2C alike,
+    /// and an admin can mark it required. Mirrors the web create form, which falls
+    /// back to exactly this when the address block is off (crm/leads/new/page.tsx,
+    /// the `!leadForm.addressOnB2b` Location section).
+    @ViewBuilder
+    private var cityOnlySection: some View {
+        if !fieldOverrides.isHidden("city", isB2C: isB2C) || !fieldOverrides.isHidden("state", isB2C: isB2C) {
+            Section("Location") {
+                if !fieldOverrides.isHidden("city", isB2C: isB2C) {
+                    labelledField(
+                        label: fieldOverrides.labelFor("city", defaultLabel: "City", isB2C: isB2C),
+                        required: fieldOverrides.requiredFor("city", defaultRequired: false, isB2C: isB2C),
+                        text: $city,
+                    )
+                }
+                if !fieldOverrides.isHidden("state", isB2C: isB2C) {
+                    labelledField(
+                        label: fieldOverrides.labelFor("state", defaultLabel: "State", isB2C: isB2C),
+                        required: fieldOverrides.requiredFor("state", defaultRequired: false, isB2C: isB2C),
+                        text: $state,
+                    )
+                }
+            }
+        }
+    }
+
     /// Address search + address lines + city / state / postal code / country. B2C always had it; B2B gets it when
     /// the client turned it on (`lead_form.address_on_b2b` — e.g. a Dealer's Location).
     @ViewBuilder
@@ -1406,11 +1436,16 @@ struct LeadCreateView: View {
             if b2bAddressEnabled {
                 if !fieldOverrides.isHidden("address_line1", isB2C: false) { put("address_line1", addressLine1, into: &body) }
                 if !fieldOverrides.isHidden("address_line2", isB2C: false) { put("address_line2", addressLine2, into: &body) }
-                if !fieldOverrides.isHidden("city",          isB2C: false) { put("city",          city,         into: &body) }
-                if !fieldOverrides.isHidden("state",         isB2C: false) { put("state",         state,        into: &body) }
                 if !fieldOverrides.isHidden("postal_code",   isB2C: false) { put("postal_code",   postalCode,   into: &body) }
                 if !fieldOverrides.isHidden("country",       isB2C: false) { put("country",       country,      into: &body) }
             }
+            // City / State are offered whether or not the address block is on — the
+            // form falls back to a standalone Location section (`cityOnlySection`),
+            // like the web create form. So they are sent whenever the admin has not
+            // hidden them; gating them on `b2bAddressEnabled` dropped a City the rep
+            // had actually filled in.
+            if !fieldOverrides.isHidden("city",  isB2C: false) { put("city",  city,  into: &body) }
+            if !fieldOverrides.isHidden("state", isB2C: false) { put("state", state, into: &body) }
         } else {
             // Business fields persist on B2C only when an admin has
             // explicitly un-hidden them (so the value the rep typed saves).
