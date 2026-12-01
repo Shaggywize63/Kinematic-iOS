@@ -404,6 +404,11 @@ struct CRMMoreMenu: View {
         case "dashboard":         return !ClientFeatures.isConsumerChampion && ClientFeatures.crmMoreVisible("dashboard")
         case "reports":           return ClientFeatures.crmMoreVisible("reports")
         case "lead_analytics":    return !ClientFeatures.isConsumerChampion && ClientFeatures.crmMoreVisible("lead_analytics")
+        // Daily Incentive — opt-in per client via `app_ui_config.features.crm_incentive`, so a
+        // tenant with no incentive plan never sees a row that would open on an empty screen. The
+        // server is still the authority on what a person may see: /incentives/sales/me is always
+        // the caller's own figure, and the referral block only appears for the tier the plan pays.
+        case "incentive":         return ClientFeatures.featureOn("crm_incentive") && ClientFeatures.crmMoreVisible("incentive")
         default:                  return false
         }
     }
@@ -429,6 +434,10 @@ struct CRMMoreMenu: View {
             NavigationLink {
                 ProductsListView()
             } label: { MoreRow(icon: "shippingbox.fill", title: ClientFeatures.labelFor("crm_more", "products", default: "Products"), tint: Brand.red) }
+        case "incentive":
+            NavigationLink {
+                IncentiveView()
+            } label: { MoreRow(icon: "indianrupeesign.circle.fill", title: ClientFeatures.labelFor("crm_more", "incentive", default: "Daily Incentive"), tint: Brand.red) }
         case "custom_objects":
             NavigationLink {
                 CustomObjectsListView()
