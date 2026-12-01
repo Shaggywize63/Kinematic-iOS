@@ -28,6 +28,13 @@ struct NotificationDestinationView: View {
             } else {
                 NotificationsView()
             }
+        case .supportTicket(let id):
+            // The list opens `pendingSupportTicketId` once its tickets load, so the person lands on the
+            // ticket with the thread behind it rather than on a detail screen with no way back to the rest.
+            SupportTicketsView()
+                .onAppear { appState.pendingSupportTicketId = id }
+        case .support:
+            SupportTicketsView()
         case .crmHome:
             CrmHomeMissionView()
         case .deals:
