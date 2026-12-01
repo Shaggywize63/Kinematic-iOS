@@ -17,6 +17,16 @@ struct LeadCreatePrefill {
     var phone: String? = nil
 }
 
+/// One unit of the lead form paired with its place in the admin's order.
+///
+/// A struct rather than a tuple because `ForEach(_:)` needs an `Identifiable`
+/// element — Swift has no key paths into tuple members.
+private struct LeadFormRow: Identifiable {
+    let id: String
+    let order: Int
+    let view: AnyView
+}
+
 struct LeadCreateView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var locator = OneShotLocationProvider()
@@ -342,382 +352,14 @@ struct LeadCreateView: View {
                     }
                 }
 
-                // Company-centric Spark & Ray B2B lead: the lead IS the company and
-                // the people live in "Contacts & requirements", so the lead's own
-                // person fields (name / mobile / email) are dropped and its name is
-                // taken from the Company on submit.
-                if !companyLead {
-                Section("Identity") {
-                    if !fieldOverrides.isHidden("first_name", isB2C: isB2C) {
-                        labelledField(
-                            label: fieldOverrides.labelFor("first_name", defaultLabel: "First name", isB2C: isB2C),
-                            // Match web default — first name is required.
-                            required: fieldOverrides.requiredFor("first_name", defaultRequired: true, isB2C: isB2C),
-                            text: $firstName,
-                        )
-                    }
-                    if !fieldOverrides.isHidden("last_name", isB2C: isB2C) {
-                        labelledField(
-                            label: fieldOverrides.labelFor("last_name", defaultLabel: "Last name", isB2C: isB2C),
-                            required: fieldOverrides.requiredFor("last_name", defaultRequired: true, isB2C: isB2C),
-                            text: $lastName,
-                        )
-                    }
-                }
-                }
-                Section("Contact") {
-                    // Email field hidden for Tata Tiscon — their FE walk-in
-                    // flow doesn't collect email; prompting just to skip it
-                    // adds friction. Admin override stacks on top.
-                    if !companyLead && !ClientFeatures.isTataTiscon && !fieldOverrides.isHidden("email", isB2C: isB2C) {
-                        labelledField(
-                            label: fieldOverrides.labelFor("email", defaultLabel: "Email", isB2C: isB2C),
-                            required: fieldOverrides.requiredFor("email", defaultRequired: false, isB2C: isB2C),
-                            text: $email,
-                            keyboard: .emailAddress,
-                            autocapitalize: false,
-                        )
-                    }
-                    if !companyLead && !fieldOverrides.isHidden("phone", isB2C: isB2C) {
-                        labelledField(
-                            label: fieldOverrides.labelFor("phone", defaultLabel: "Primary Mobile", isB2C: isB2C),
-                            required: fieldOverrides.requiredFor("phone", defaultRequired: true, isB2C: isB2C),
-                            text: $phone,
-                            keyboard: .phonePad,
-                        )
-                    }
-                    // Alternate numbers — parallel multi-value list to the
-                    // primary mobile (mirrors the web AlternateMobiles chip
-                    // editor). Gated on the same override contract as every
-                    // other built-in field.
-                    if !companyLead && !fieldOverrides.isHidden("alternate_mobiles", isB2C: isB2C) {
-                        alternateNumbersEditor(
-                            label: fieldOverrides.labelFor("alternate_mobiles", defaultLabel: "Alternate Number", isB2C: isB2C),
-                            required: fieldOverrides.requiredFor("alternate_mobiles", defaultRequired: false, isB2C: isB2C),
-                        )
-                    }
-                    // Status picker — parity with the web create form and the
-                    // Edit form. Built-in field, so gated + relabelled via the
-                    // override helper like every other row.
-                    if !fieldOverrides.isHidden("status", isB2C: isB2C) {
-                        Picker(fieldOverrides.labelFor("status", defaultLabel: "Status", isB2C: isB2C), selection: $status) {
-                            ForEach(fieldOverrides.statusOptions(default: ["new", "working", "qualified", "unqualified", "converted", "lost"])) { opt in
-                                Text(opt.label).tag(opt.value)
-                            }
-                        }
-                    }
-                    // Lead type (Spark & Ray): Requirement / Discussion / None. A built-in lead field, so it is gated
-                    // like the rest — held until the overrides have loaded, dropped when the admin hid it, relabelled
-                    // and marked required from the same settings.
-                    if isSparkClient && fieldOverrides.didLoad && !fieldOverrides.isHidden("lead_type", isB2C: isB2C) {
-                        let leadTypeRequired = fieldOverrides.requiredFor("lead_type", defaultRequired: false, isB2C: isB2C)
-                        let leadTypeLabel = fieldOverrides.labelFor("lead_type", defaultLabel: LeadNumberAndType.defaultLabel, isB2C: isB2C)
-                            + (leadTypeRequired ? " *" : "")
-                        Picker(leadTypeLabel, selection: $leadType) {
-                            Text(LeadNumberAndType.noneLabel).tag(LeadType?.none)
-                            ForEach(LeadType.allCases) { t in
-                                Text(t.label).tag(LeadType?.some(t))
-                            }
-                        }
-                    }
-                    // Source picker — bound to crm_lead_sources so reps see
-                    // the same options admins configure on the web console
-                    // (e.g. Site Visit on Tata Tiscon). Loaded async; falls
-                    // back to "Unspecified" while empty. Override-aware
-                    // (hide / relabel / require) like every other field.
-                    if !fieldOverrides.isHidden("source_id", isB2C: isB2C) {
-                        let req = fieldOverrides.requiredFor("source_id", defaultRequired: false, isB2C: isB2C)
-                        let lbl = fieldOverrides.labelFor("source_id", defaultLabel: "Source", isB2C: isB2C) + (req ? " *" : "")
-                        Picker(lbl, selection: $sourceId) {
-                            Text("— Unspecified —").tag("")
-                            ForEach(sources, id: \.id) { s in
-                                Text(s.name).tag(s.id)
-                            }
-                        }
-                    }
-                    // Owner picker — parity with the web create form and the
-                    // Edit form. Same gate as Edit: only reps who may reassign
-                    // (and not Consumer Champions, who'd lose 'own'-scoped
-                    // visibility of the lead) see it, and the field override
-                    // can still hide it. A client that reserves owner
-                    // assignment for admins (`lead_form.owner_assignment`)
-                    // takes it away from everyone else — the new lead is then
-                    // simply owned by its creator.
-                    if ownerPickerAllowed {
-                        Picker(fieldOverrides.labelFor("owner_id", defaultLabel: "Owner", isB2C: isB2C), selection: $ownerId) {
-                            Text("Unassigned").tag("")
-                            ForEach(owners, id: \.id) { u in
-                                Text(u.name ?? u.email ?? "User").tag(u.id)
-                            }
-                        }
-                    }
-                }
-                if !isB2C {
-                    Section("Business Details") {
-                        if !fieldOverrides.isHidden("company", isB2C: false) {
-                            if isSparkClient {
-                                // Typeahead: pick an existing customer to link + reveal its contacts.
-                                CompanyPickerField(
-                                    company: $company,
-                                    selectedAccountId: $selectedAccountId,
-                                    label: fieldOverrides.labelFor("company", defaultLabel: "Company", isB2C: false),
-                                )
-                            } else {
-                                labelledField(
-                                    label: fieldOverrides.labelFor("company", defaultLabel: "Company", isB2C: false),
-                                    required: fieldOverrides.requiredFor("company", defaultRequired: false, isB2C: false),
-                                    text: $company,
-                                )
-                            }
-                        }
-                        if !fieldOverrides.isHidden("title", isB2C: false) {
-                            labelledField(
-                                label: fieldOverrides.labelFor("title", defaultLabel: "Job Title", isB2C: false),
-                                required: fieldOverrides.requiredFor("title", defaultRequired: false, isB2C: false),
-                                text: $title,
-                            )
-                        }
-                        // Industry: a fixed dropdown for Spark & Ray (deferred until
-                        // the admin overrides have loaded); every other tenant keeps
-                        // the free-text field.
-                        if isSparkClient {
-                            if fieldOverrides.didLoad && !fieldOverrides.isHidden("industry", isB2C: false) {
-                                let industryLabel = fieldOverrides.labelFor("industry", defaultLabel: "Industry", isB2C: false)
-                                    + (fieldOverrides.requiredFor("industry", defaultRequired: false, isB2C: false) ? " *" : "")
-                                Picker(industryLabel, selection: sparkIndustryBinding) {
-                                    Text("— Select —").tag("")
-                                    ForEach(SparkIndustries.pickerOptions(including: industry), id: \.self) { opt in
-                                        sparkIndustryOption(opt).tag(opt)
-                                    }
-                                }
-                            }
-                            // Sub-industry (the `industry_category` custom field) right after Industry.
-                            sparkSubIndustryRow
-                        } else if !fieldOverrides.isHidden("industry", isB2C: false) {
-                            labelledField(
-                                label: fieldOverrides.labelFor("industry", defaultLabel: "Industry", isB2C: false),
-                                required: fieldOverrides.requiredFor("industry", defaultRequired: false, isB2C: false),
-                                text: $industry,
-                            )
-                        }
-                    }
-                    // Multiple contacts + requirements (Spark & Ray). Each becomes a
-                    // crm_contact linked to the lead's account; a picked existing company's
-                    // known contacts show under the company field above.
-                    if isSparkClient {
-                        LeadContactsSection(contacts: $leadContacts)
-                    }
-                    // A Dealer's Location (address search + fields) — only for clients that turned it on
-                    // (`lead_form.address_on_b2b`). Deferred until the settings have loaded.
-                    if fieldOverrides.didLoad && b2bAddressEnabled {
-                        addressSection
-                    } else if fieldOverrides.didLoad {
-                        cityOnlySection
-                    }
+                // The form renders in the order an admin set on the web (Settings ->
+                // Custom Fields) when they set one, and in its built-in sequence
+                // otherwise. Both paths render the SAME row properties below, so
+                // every field keeps exactly one render site and its override gating.
+                if fieldOverrides.hasFormOrder {
+                    ForEach(orderedFormRows) { $0.view }
                 } else {
-                    // Business Details on a B2C lead — only when an admin
-                    // explicitly un-hid company/title/industry (persisted
-                    // hidden:false). Keeps the B2B-only default for tenants
-                    // that never touched these keys. Mirrors the web forms.
-                    if fieldOverrides.didLoad && (
-                        fieldOverrides.explicitlyShownOnB2C("company")
-                        || fieldOverrides.explicitlyShownOnB2C("title")
-                        || fieldOverrides.explicitlyShownOnB2C("industry")
-                    ) {
-                        Section("Business Details") {
-                            if fieldOverrides.explicitlyShownOnB2C("company") {
-                                labelledField(
-                                    label: fieldOverrides.labelFor("company", defaultLabel: "Company", isB2C: true),
-                                    required: fieldOverrides.requiredFor("company", defaultRequired: false, isB2C: true),
-                                    text: $company,
-                                )
-                            }
-                            if fieldOverrides.explicitlyShownOnB2C("title") {
-                                labelledField(
-                                    label: fieldOverrides.labelFor("title", defaultLabel: "Job Title", isB2C: true),
-                                    required: fieldOverrides.requiredFor("title", defaultRequired: false, isB2C: true),
-                                    text: $title,
-                                )
-                            }
-                            if fieldOverrides.explicitlyShownOnB2C("industry") {
-                                labelledField(
-                                    label: fieldOverrides.labelFor("industry", defaultLabel: "Industry", isB2C: true),
-                                    required: fieldOverrides.requiredFor("industry", defaultRequired: false, isB2C: true),
-                                    text: $industry,
-                                )
-                            }
-                        }
-                    }
-                    // Customer Details section — each field individually
-                    // gated against the admin's hide flag so the form
-                    // matches what the rep sees on the web. The Section
-                    // header is skipped entirely when all three fields
-                    // are hidden so we don't render an empty bucket.
-                    // Defer rendering admin-gated rows until the override
-                    // map has loaded — otherwise the form races the network
-                    // and briefly shows fields (with default labels) the
-                    // admin had hidden in the web console.
-                    if fieldOverrides.didLoad && (
-                        !fieldOverrides.isHidden("date_of_birth", isB2C: isB2C)
-                        || !fieldOverrides.isHidden("gender", isB2C: isB2C)
-                        || !fieldOverrides.isHidden("preferred_contact_method", isB2C: isB2C)
-                    ) {
-                        Section("Customer Details") {
-                            if !fieldOverrides.isHidden("date_of_birth", isB2C: isB2C) {
-                                Toggle("Set date of birth", isOn: $hasDOB)
-                                if hasDOB {
-                                    DatePicker("Date of birth", selection: $dateOfBirth, displayedComponents: .date)
-                                }
-                            }
-                            if !fieldOverrides.isHidden("gender", isB2C: isB2C) {
-                                Picker("Gender", selection: $gender) {
-                                    Text("Male").tag("male")
-                                    Text("Female").tag("female")
-                                    Text("Other").tag("other")
-                                    Text("Prefer not to say").tag("prefer_not_to_say")
-                                }
-                            }
-                            if !fieldOverrides.isHidden("preferred_contact_method", isB2C: isB2C) {
-                                Picker("Preferred channel", selection: $preferredChannel) {
-                                    ForEach(["email", "phone", "whatsapp", "sms"], id: \.self) { Text($0.capitalized).tag($0) }
-                                }
-                            }
-                        }
-                    }
-                    addressSection
-                    // Consent toggles only render when the admin hasn't
-                    // hidden BOTH. We drop the header too — an empty
-                    // "Consent" section reads as a bug, not a feature.
-                    // Deferred until the override map has loaded, like the rows above, so a toggle the admin
-                    // hid never flashes while /crm/settings is in flight.
-                    let showMarketing = fieldOverrides.didLoad && !fieldOverrides.isHidden("marketing_consent", isB2C: true)
-                    let showWhatsapp  = fieldOverrides.didLoad && !fieldOverrides.isHidden("whatsapp_consent", isB2C: true)
-                    if showMarketing || showWhatsapp {
-                        Section("Consent") {
-                            if showMarketing {
-                                Toggle(fieldOverrides.labelFor("marketing_consent", defaultLabel: "Marketing emails", isB2C: true), isOn: $marketingConsent)
-                            }
-                            if showWhatsapp {
-                                Toggle(fieldOverrides.labelFor("whatsapp_consent", defaultLabel: "WhatsApp messages", isB2C: true), isOn: $whatsappConsent)
-                            }
-                        }
-                    }
-                }
-
-                // DPDP §5/§6 — at-collection notice + primary consent (B2B + B2C). A built-in field like any other:
-                // the admin can hide or relabel it (`data_consent`), so it waits for the overrides to load.
-                if fieldOverrides.didLoad && !fieldOverrides.isHidden("data_consent", isB2C: isB2C) {
-                    Section(fieldOverrides.labelFor("data_consent", defaultLabel: "Data Collection & Consent", isB2C: isB2C)) {
-                        Text("We collect this person’s name, contact details and the information entered here to create and manage their record and to contact them, as described in our Privacy Notice. They may access, correct or erase their data, or raise a grievance, at any time.")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                        Toggle("The individual has been shown this notice and consents to the collection and processing of their personal data.", isOn: $dataConsent)
-                    }
-                }
-
-                // Admin-defined custom fields for this user's hierarchy role.
-                CustomFieldsSection(model: customFields, excludingKeys: genericCustomFieldExclusions)
-
-                // Schedule visit — only for the lead types the client enabled it for (e.g. a Dealer). The visit
-                // is created with the lead and the owner is reminded ~30 minutes before.
-                if fieldOverrides.didLoad && fieldOverrides.leadForm.offersScheduleVisit(isB2C: isB2C) {
-                    Section {
-                        Toggle("Schedule a visit", isOn: $hasVisit.animation())
-                        if hasVisit {
-                            DatePicker("Visit date & time", selection: $visitDate, in: Date()..., displayedComponents: [.date, .hourAndMinute])
-                        }
-                    } header: {
-                        Text("Schedule visit")
-                    } footer: {
-                        Text("Adds the visit to Activities and reminds the owner 30 minutes before.")
-                    }
-                }
-
-                // Multi-row product picker — drives custom_fields.product_lines
-                // and mirrors row 0 onto the legacy product_interested /
-                // quantity / measuring_unit / estimated_amount keys.
-                // Hidden for Kaiyo/Tata, who now capture the basket in the
-                // Convert dialog instead of on the lead form; every other tenant
-                // keeps it (empty by default, only persists picked rows).
-                if !ClientFeatures.isTataTiscon {
-                    ProductLinesSection(model: productLines)
-                }
-
-                // Geo-location is captured automatically — no button, no manual
-                // entry. We start a one-shot GPS fix when the form opens so the
-                // coordinates are ready by the time the rep taps Save.
-                // Hidden for the Kinematic tenant (inside sales doesn't geo-tag).
-                if !ClientFeatures.isKinematic {
-                Section {
-                    HStack(spacing: 10) {
-                        Image(systemName: "location.fill").foregroundColor(.accentColor)
-                        if hasValidCoords {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(pickedAddressCoordinate != nil ? "Location set from address" : "Location captured").font(.subheadline)
-                                Text("\(latitude), \(longitude)").font(.caption).foregroundColor(.secondary)
-                            }
-                            Spacer()
-                            Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
-                        } else if locator.isLocating {
-                            Text("Capturing current location…")
-                            Spacer()
-                            ProgressView()
-                        } else {
-                            Text("Location will be captured automatically")
-                            Spacer()
-                            Button("Retry") { locator.requestLocation() }
-                        }
-                    }
-                    if let msg = locator.errorMessage {
-                        Text(msg).font(.caption).foregroundColor(.secondary)
-                    }
-                } header: {
-                    Text("Location")
-                } footer: {
-                    Text("Your current location is captured automatically and saved with the lead.")
-                }
-                .onReceive(locator.$coordinate) { coord in
-                    guard let c = coord else { return }
-                    // Spark & Ray: a picked Google address owns the pin; the device fix must not move it.
-                    guard LeadAddressCoordinates.deviceFixMayApply(isSpark: isSparkClient, picked: pickedAddressCoordinate) else { return }
-                    latitude = String(format: "%.6f", c.latitude)
-                    longitude = String(format: "%.6f", c.longitude)
-                    // Auto-populate address / city / state / postal
-                    // from the GPS fix via CLGeocoder (built-in, free —
-                    // no Google API key needed on iOS). Only fills
-                    // fields the rep hasn't already touched so a value
-                    // they typed in wins over the geocode. Best-effort:
-                    // a geocode failure leaves the form blank for
-                    // manual entry, no toast.
-                    Task {
-                        let loc = CLLocation(latitude: c.latitude, longitude: c.longitude)
-                        if let placemark = try? await CLGeocoder().reverseGeocodeLocation(loc).first {
-                            await MainActor.run {
-                                let formattedLine = [placemark.subThoroughfare, placemark.thoroughfare]
-                                    .compactMap { $0 }
-                                    .joined(separator: " ")
-                                if addressLine1.isEmpty, !formattedLine.isEmpty { addressLine1 = formattedLine }
-                                if city.isEmpty, let v = placemark.locality { city = v }
-                                if state.isEmpty, let v = placemark.administrativeArea { state = v }
-                                if postalCode.isEmpty, let v = placemark.postalCode { postalCode = v }
-                            }
-                        }
-                    }
-                }
-                }
-
-                // Steel-dealer site-visit affordance — most leads are added
-                // while the rep is physically at the consumer / dealer
-                // counter, so we default it on. Backend spawns the
-                // matching activity in the same round-trip. Gated strictly on
-                // the steel-dealer tenant (Tata / BMW) — NOT on any B2C lead —
-                // so the parent Kinematic tenant never sees it.
-                if ClientFeatures.isTataTiscon {
-                    Section {
-                        Toggle("Also log this lead as a Site Visit activity", isOn: $logAsSiteVisit)
-                    } footer: {
-                        Text("Creates a completed Site Visit activity tied to this lead — visible on the lead detail timeline. When the First Visit Date custom field is filled in, the activity is recorded as a First Site Visit instead.")
-                    }
+                    legacyFormBody
                 }
             }
             // Sticky Create button pinned to the bottom safe area so it
@@ -967,6 +609,482 @@ struct LeadCreateView: View {
         longitude = f.longitude
     }
 
+    /// The legacy layout: the built-in sequence, with its section headings, exactly
+    /// as the form has always rendered. Used whenever the admin has not reordered.
+    @ViewBuilder private var legacyFormBody: some View {
+        // Company-centric Spark & Ray B2B lead: the lead IS the company and
+        // the people live in "Contacts & requirements", so the lead's own
+        // person fields (name / mobile / email) are dropped and its name is
+        // taken from the Company on submit.
+        if !companyLead {
+            Section("Identity") {
+                firstNameRow
+                lastNameRow
+            }
+        }
+        Section("Contact") {
+            emailRow
+            phoneRow
+            alternateMobilesRow
+            statusRow
+            leadTypeRow
+            sourceRow
+            ownerRow
+        }
+        if !isB2C {
+            businessDetailsSection
+            sparkContactsRow
+            b2bAddressRow
+        } else {
+            b2cDetailsSection
+        }
+        dataConsentRow
+        // Admin-defined custom fields for this user's hierarchy role.
+        CustomFieldsSection(model: customFields, excludingKeys: genericCustomFieldExclusions)
+        scheduleVisitRow
+        productLinesRow
+        locationRow
+        siteVisitRow
+    }
+
+    /// Every form unit paired with the place the admin gave it.
+    ///
+    /// Built-ins take their `order`; custom fields take their `position` — one
+    /// shared scale, so a custom field can sit between two built-ins exactly as
+    /// it does on the web. A unit that renders SEVERAL built-ins at once (the
+    /// Business Details section, the address block) takes the earliest order
+    /// among the ones actually visible, the rule the web form uses for its own
+    /// multi-field blocks. Anything the admin never placed keeps its declaration
+    /// order, after everything they did place.
+    private var orderedFormRows: [LeadFormRow] {
+        var out: [LeadFormRow] = []
+        var seq = 0
+        func add(_ key: String, _ explicitOrder: Int?, _ view: AnyView) {
+            let n = explicitOrder ?? fieldOverrides.orderFor(key, isB2C: isB2C)
+            out.append(LeadFormRow(id: key, order: n ?? (LeadFieldOverridesModel.formOrderLast + seq), view: view))
+            seq += 1
+        }
+        add("first_name", nil, AnyView(Group { if !companyLead { firstNameRow } }))
+        add("last_name", nil, AnyView(Group { if !companyLead { lastNameRow } }))
+        add("email", nil, AnyView(emailRow))
+        add("phone", nil, AnyView(phoneRow))
+        add("alternate_mobiles", nil, AnyView(alternateMobilesRow))
+        add("status", nil, AnyView(statusRow))
+        add("lead_type", nil, AnyView(leadTypeRow))
+        add("source_id", nil, AnyView(sourceRow))
+        add("owner_id", nil, AnyView(ownerRow))
+        add("company",
+            fieldOverrides.earliestOrder(["company", "title", "industry"], isB2C: isB2C),
+            AnyView(Group { if !isB2C { businessDetailsSection } }))
+        add("__spark_contacts", nil, AnyView(Group { if !isB2C { sparkContactsRow } }))
+        add("city",
+            fieldOverrides.earliestOrder(["address_line1", "address_line2", "city", "state", "postal_code", "country"], isB2C: isB2C),
+            AnyView(Group { if !isB2C { b2bAddressRow } }))
+        add("__b2c_details", nil, AnyView(Group { if isB2C { b2cDetailsSection } }))
+        add("location", nil, AnyView(locationRow))
+        add("data_consent", nil, AnyView(dataConsentRow))
+        add("__schedule_visit", nil, AnyView(scheduleVisitRow))
+        add("__product_lines", nil, AnyView(productLinesRow))
+        add("__site_visit", nil, AnyView(siteVisitRow))
+        for d in customFields.visibleDefs where !genericCustomFieldExclusions.contains(d.fieldKey) {
+            add("cf:" + d.fieldKey, d.position,
+                AnyView(CustomFieldsSection(model: customFields, onlyKey: d.fieldKey)))
+        }
+        return out.sorted { $0.order < $1.order }
+    }
+
+    @ViewBuilder private var firstNameRow: some View {
+        if !fieldOverrides.isHidden("first_name", isB2C: isB2C) {
+            labelledField(
+                label: fieldOverrides.labelFor("first_name", defaultLabel: "First name", isB2C: isB2C),
+                // Match web default — first name is required.
+                required: fieldOverrides.requiredFor("first_name", defaultRequired: true, isB2C: isB2C),
+                text: $firstName,
+            )
+        }
+    }
+    @ViewBuilder private var lastNameRow: some View {
+        if !fieldOverrides.isHidden("last_name", isB2C: isB2C) {
+            labelledField(
+                label: fieldOverrides.labelFor("last_name", defaultLabel: "Last name", isB2C: isB2C),
+                required: fieldOverrides.requiredFor("last_name", defaultRequired: true, isB2C: isB2C),
+                text: $lastName,
+            )
+        }
+    }
+    @ViewBuilder private var emailRow: some View {
+        // Email field hidden for Tata Tiscon — their FE walk-in
+        // flow doesn't collect email; prompting just to skip it
+        // adds friction. Admin override stacks on top.
+        if !companyLead && !ClientFeatures.isTataTiscon && !fieldOverrides.isHidden("email", isB2C: isB2C) {
+            labelledField(
+                label: fieldOverrides.labelFor("email", defaultLabel: "Email", isB2C: isB2C),
+                required: fieldOverrides.requiredFor("email", defaultRequired: false, isB2C: isB2C),
+                text: $email,
+                keyboard: .emailAddress,
+                autocapitalize: false,
+            )
+        }
+    }
+    @ViewBuilder private var phoneRow: some View {
+        if !companyLead && !fieldOverrides.isHidden("phone", isB2C: isB2C) {
+            labelledField(
+                label: fieldOverrides.labelFor("phone", defaultLabel: "Primary Mobile", isB2C: isB2C),
+                required: fieldOverrides.requiredFor("phone", defaultRequired: true, isB2C: isB2C),
+                text: $phone,
+                keyboard: .phonePad,
+            )
+        }
+    }
+    @ViewBuilder private var alternateMobilesRow: some View {
+        // Alternate numbers — parallel multi-value list to the
+        // primary mobile (mirrors the web AlternateMobiles chip
+        // editor). Gated on the same override contract as every
+        // other built-in field.
+        if !companyLead && !fieldOverrides.isHidden("alternate_mobiles", isB2C: isB2C) {
+            alternateNumbersEditor(
+                label: fieldOverrides.labelFor("alternate_mobiles", defaultLabel: "Alternate Number", isB2C: isB2C),
+                required: fieldOverrides.requiredFor("alternate_mobiles", defaultRequired: false, isB2C: isB2C),
+            )
+        }
+    }
+    @ViewBuilder private var statusRow: some View {
+        // Status picker — parity with the web create form and the
+        // Edit form. Built-in field, so gated + relabelled via the
+        // override helper like every other row.
+        if !fieldOverrides.isHidden("status", isB2C: isB2C) {
+            Picker(fieldOverrides.labelFor("status", defaultLabel: "Status", isB2C: isB2C), selection: $status) {
+                ForEach(fieldOverrides.statusOptions(default: ["new", "working", "qualified", "unqualified", "converted", "lost"])) { opt in
+                    Text(opt.label).tag(opt.value)
+                }
+            }
+        }
+    }
+    @ViewBuilder private var leadTypeRow: some View {
+        // Lead type (Spark & Ray): Requirement / Discussion / None. A built-in lead field, so it is gated
+        // like the rest — held until the overrides have loaded, dropped when the admin hid it, relabelled
+        // and marked required from the same settings.
+        if isSparkClient && fieldOverrides.didLoad && !fieldOverrides.isHidden("lead_type", isB2C: isB2C) {
+            let leadTypeRequired = fieldOverrides.requiredFor("lead_type", defaultRequired: false, isB2C: isB2C)
+            let leadTypeLabel = fieldOverrides.labelFor("lead_type", defaultLabel: LeadNumberAndType.defaultLabel, isB2C: isB2C)
+                + (leadTypeRequired ? " *" : "")
+            Picker(leadTypeLabel, selection: $leadType) {
+                Text(LeadNumberAndType.noneLabel).tag(LeadType?.none)
+                ForEach(LeadType.allCases) { t in
+                    Text(t.label).tag(LeadType?.some(t))
+                }
+            }
+        }
+    }
+    @ViewBuilder private var sourceRow: some View {
+        // Source picker — bound to crm_lead_sources so reps see
+        // the same options admins configure on the web console
+        // (e.g. Site Visit on Tata Tiscon). Loaded async; falls
+        // back to "Unspecified" while empty. Override-aware
+        // (hide / relabel / require) like every other field.
+        if !fieldOverrides.isHidden("source_id", isB2C: isB2C) {
+            let req = fieldOverrides.requiredFor("source_id", defaultRequired: false, isB2C: isB2C)
+            let lbl = fieldOverrides.labelFor("source_id", defaultLabel: "Source", isB2C: isB2C) + (req ? " *" : "")
+            Picker(lbl, selection: $sourceId) {
+                Text("— Unspecified —").tag("")
+                ForEach(sources, id: \.id) { s in
+                    Text(s.name).tag(s.id)
+                }
+            }
+        }
+    }
+    @ViewBuilder private var ownerRow: some View {
+        // Owner picker — parity with the web create form and the
+        // Edit form. Same gate as Edit: only reps who may reassign
+        // (and not Consumer Champions, who'd lose 'own'-scoped
+        // visibility of the lead) see it, and the field override
+        // can still hide it. A client that reserves owner
+        // assignment for admins (`lead_form.owner_assignment`)
+        // takes it away from everyone else — the new lead is then
+        // simply owned by its creator.
+        if ownerPickerAllowed {
+            Picker(fieldOverrides.labelFor("owner_id", defaultLabel: "Owner", isB2C: isB2C), selection: $ownerId) {
+                Text("Unassigned").tag("")
+                ForEach(owners, id: \.id) { u in
+                    Text(u.name ?? u.email ?? "User").tag(u.id)
+                }
+            }
+        }
+    }
+    @ViewBuilder private var businessDetailsSection: some View {
+        Section("Business Details") {
+            if !fieldOverrides.isHidden("company", isB2C: false) {
+                if isSparkClient {
+                    // Typeahead: pick an existing customer to link + reveal its contacts.
+                    CompanyPickerField(
+                        company: $company,
+                        selectedAccountId: $selectedAccountId,
+                        label: fieldOverrides.labelFor("company", defaultLabel: "Company", isB2C: false),
+                    )
+                } else {
+                    labelledField(
+                        label: fieldOverrides.labelFor("company", defaultLabel: "Company", isB2C: false),
+                        required: fieldOverrides.requiredFor("company", defaultRequired: false, isB2C: false),
+                        text: $company,
+                    )
+                }
+            }
+            if !fieldOverrides.isHidden("title", isB2C: false) {
+                labelledField(
+                    label: fieldOverrides.labelFor("title", defaultLabel: "Job Title", isB2C: false),
+                    required: fieldOverrides.requiredFor("title", defaultRequired: false, isB2C: false),
+                    text: $title,
+                )
+            }
+            // Industry: a fixed dropdown for Spark & Ray (deferred until
+            // the admin overrides have loaded); every other tenant keeps
+            // the free-text field.
+            if isSparkClient {
+                if fieldOverrides.didLoad && !fieldOverrides.isHidden("industry", isB2C: false) {
+                    let industryLabel = fieldOverrides.labelFor("industry", defaultLabel: "Industry", isB2C: false)
+                        + (fieldOverrides.requiredFor("industry", defaultRequired: false, isB2C: false) ? " *" : "")
+                    Picker(industryLabel, selection: sparkIndustryBinding) {
+                        Text("— Select —").tag("")
+                        ForEach(SparkIndustries.pickerOptions(including: industry), id: \.self) { opt in
+                            sparkIndustryOption(opt).tag(opt)
+                        }
+                    }
+                }
+                // Sub-industry (the `industry_category` custom field) right after Industry.
+                sparkSubIndustryRow
+            } else if !fieldOverrides.isHidden("industry", isB2C: false) {
+                labelledField(
+                    label: fieldOverrides.labelFor("industry", defaultLabel: "Industry", isB2C: false),
+                    required: fieldOverrides.requiredFor("industry", defaultRequired: false, isB2C: false),
+                    text: $industry,
+                )
+            }
+        }
+    }
+    @ViewBuilder private var sparkContactsRow: some View {
+        // Multiple contacts + requirements (Spark & Ray). Each becomes a
+        // crm_contact linked to the lead's account; a picked existing company's
+        // known contacts show under the company field above.
+        if isSparkClient {
+            LeadContactsSection(contacts: $leadContacts)
+        }
+    }
+    @ViewBuilder private var b2bAddressRow: some View {
+        // A Dealer's Location (address search + fields) — only for clients that turned it on
+        // (`lead_form.address_on_b2b`). Deferred until the settings have loaded.
+        if fieldOverrides.didLoad && b2bAddressEnabled {
+            addressSection
+        } else if fieldOverrides.didLoad {
+            cityOnlySection
+        }
+    }
+    @ViewBuilder private var b2cDetailsSection: some View {
+        // Business Details on a B2C lead — only when an admin
+        // explicitly un-hid company/title/industry (persisted
+        // hidden:false). Keeps the B2B-only default for tenants
+        // that never touched these keys. Mirrors the web forms.
+        if fieldOverrides.didLoad && (
+            fieldOverrides.explicitlyShownOnB2C("company")
+            || fieldOverrides.explicitlyShownOnB2C("title")
+            || fieldOverrides.explicitlyShownOnB2C("industry")
+        ) {
+            Section("Business Details") {
+                if fieldOverrides.explicitlyShownOnB2C("company") {
+                    labelledField(
+                        label: fieldOverrides.labelFor("company", defaultLabel: "Company", isB2C: true),
+                        required: fieldOverrides.requiredFor("company", defaultRequired: false, isB2C: true),
+                        text: $company,
+                    )
+                }
+                if fieldOverrides.explicitlyShownOnB2C("title") {
+                    labelledField(
+                        label: fieldOverrides.labelFor("title", defaultLabel: "Job Title", isB2C: true),
+                        required: fieldOverrides.requiredFor("title", defaultRequired: false, isB2C: true),
+                        text: $title,
+                    )
+                }
+                if fieldOverrides.explicitlyShownOnB2C("industry") {
+                    labelledField(
+                        label: fieldOverrides.labelFor("industry", defaultLabel: "Industry", isB2C: true),
+                        required: fieldOverrides.requiredFor("industry", defaultRequired: false, isB2C: true),
+                        text: $industry,
+                    )
+                }
+            }
+        }
+        // Customer Details section — each field individually
+        // gated against the admin's hide flag so the form
+        // matches what the rep sees on the web. The Section
+        // header is skipped entirely when all three fields
+        // are hidden so we don't render an empty bucket.
+        // Defer rendering admin-gated rows until the override
+        // map has loaded — otherwise the form races the network
+        // and briefly shows fields (with default labels) the
+        // admin had hidden in the web console.
+        if fieldOverrides.didLoad && (
+            !fieldOverrides.isHidden("date_of_birth", isB2C: isB2C)
+            || !fieldOverrides.isHidden("gender", isB2C: isB2C)
+            || !fieldOverrides.isHidden("preferred_contact_method", isB2C: isB2C)
+        ) {
+            Section("Customer Details") {
+                if !fieldOverrides.isHidden("date_of_birth", isB2C: isB2C) {
+                    Toggle("Set date of birth", isOn: $hasDOB)
+                    if hasDOB {
+                        DatePicker("Date of birth", selection: $dateOfBirth, displayedComponents: .date)
+                    }
+                }
+                if !fieldOverrides.isHidden("gender", isB2C: isB2C) {
+                    Picker("Gender", selection: $gender) {
+                        Text("Male").tag("male")
+                        Text("Female").tag("female")
+                        Text("Other").tag("other")
+                        Text("Prefer not to say").tag("prefer_not_to_say")
+                    }
+                }
+                if !fieldOverrides.isHidden("preferred_contact_method", isB2C: isB2C) {
+                    Picker("Preferred channel", selection: $preferredChannel) {
+                        ForEach(["email", "phone", "whatsapp", "sms"], id: \.self) { Text($0.capitalized).tag($0) }
+                    }
+                }
+            }
+        }
+        addressSection
+        // Consent toggles only render when the admin hasn't
+        // hidden BOTH. We drop the header too — an empty
+        // "Consent" section reads as a bug, not a feature.
+        // Deferred until the override map has loaded, like the rows above, so a toggle the admin
+        // hid never flashes while /crm/settings is in flight.
+        let showMarketing = fieldOverrides.didLoad && !fieldOverrides.isHidden("marketing_consent", isB2C: true)
+        let showWhatsapp  = fieldOverrides.didLoad && !fieldOverrides.isHidden("whatsapp_consent", isB2C: true)
+        if showMarketing || showWhatsapp {
+            Section("Consent") {
+                if showMarketing {
+                    Toggle(fieldOverrides.labelFor("marketing_consent", defaultLabel: "Marketing emails", isB2C: true), isOn: $marketingConsent)
+                }
+                if showWhatsapp {
+                    Toggle(fieldOverrides.labelFor("whatsapp_consent", defaultLabel: "WhatsApp messages", isB2C: true), isOn: $whatsappConsent)
+                }
+            }
+        }
+    }
+    @ViewBuilder private var dataConsentRow: some View {
+        // DPDP §5/§6 — at-collection notice + primary consent (B2B + B2C). A built-in field like any other:
+        // the admin can hide or relabel it (`data_consent`), so it waits for the overrides to load.
+        if fieldOverrides.didLoad && !fieldOverrides.isHidden("data_consent", isB2C: isB2C) {
+            Section(fieldOverrides.labelFor("data_consent", defaultLabel: "Data Collection & Consent", isB2C: isB2C)) {
+                Text("We collect this person’s name, contact details and the information entered here to create and manage their record and to contact them, as described in our Privacy Notice. They may access, correct or erase their data, or raise a grievance, at any time.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Toggle("The individual has been shown this notice and consents to the collection and processing of their personal data.", isOn: $dataConsent)
+            }
+        }
+    }
+    @ViewBuilder private var scheduleVisitRow: some View {
+        // Schedule visit — only for the lead types the client enabled it for (e.g. a Dealer). The visit
+        // is created with the lead and the owner is reminded ~30 minutes before.
+        if fieldOverrides.didLoad && fieldOverrides.leadForm.offersScheduleVisit(isB2C: isB2C) {
+            Section {
+                Toggle("Schedule a visit", isOn: $hasVisit.animation())
+                if hasVisit {
+                    DatePicker("Visit date & time", selection: $visitDate, in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                }
+            } header: {
+                Text("Schedule visit")
+            } footer: {
+                Text("Adds the visit to Activities and reminds the owner 30 minutes before.")
+            }
+        }
+    }
+    @ViewBuilder private var productLinesRow: some View {
+        // Multi-row product picker — drives custom_fields.product_lines
+        // and mirrors row 0 onto the legacy product_interested /
+        // quantity / measuring_unit / estimated_amount keys.
+        // Hidden for Kaiyo/Tata, who now capture the basket in the
+        // Convert dialog instead of on the lead form; every other tenant
+        // keeps it (empty by default, only persists picked rows).
+        if !ClientFeatures.isTataTiscon {
+            ProductLinesSection(model: productLines)
+        }
+    }
+    @ViewBuilder private var locationRow: some View {
+        // Geo-location is captured automatically — no button, no manual
+        // entry. We start a one-shot GPS fix when the form opens so the
+        // coordinates are ready by the time the rep taps Save.
+        // Hidden for the Kinematic tenant (inside sales doesn't geo-tag).
+        if !ClientFeatures.isKinematic {
+        Section {
+            HStack(spacing: 10) {
+                Image(systemName: "location.fill").foregroundColor(.accentColor)
+                if hasValidCoords {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(pickedAddressCoordinate != nil ? "Location set from address" : "Location captured").font(.subheadline)
+                        Text("\(latitude), \(longitude)").font(.caption).foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
+                } else if locator.isLocating {
+                    Text("Capturing current location…")
+                    Spacer()
+                    ProgressView()
+                } else {
+                    Text("Location will be captured automatically")
+                    Spacer()
+                    Button("Retry") { locator.requestLocation() }
+                }
+            }
+            if let msg = locator.errorMessage {
+                Text(msg).font(.caption).foregroundColor(.secondary)
+            }
+        } header: {
+            Text("Location")
+        } footer: {
+            Text("Your current location is captured automatically and saved with the lead.")
+        }
+        .onReceive(locator.$coordinate) { coord in
+            guard let c = coord else { return }
+            // Spark & Ray: a picked Google address owns the pin; the device fix must not move it.
+            guard LeadAddressCoordinates.deviceFixMayApply(isSpark: isSparkClient, picked: pickedAddressCoordinate) else { return }
+            latitude = String(format: "%.6f", c.latitude)
+            longitude = String(format: "%.6f", c.longitude)
+            // Auto-populate address / city / state / postal
+            // from the GPS fix via CLGeocoder (built-in, free —
+            // no Google API key needed on iOS). Only fills
+            // fields the rep hasn't already touched so a value
+            // they typed in wins over the geocode. Best-effort:
+            // a geocode failure leaves the form blank for
+            // manual entry, no toast.
+            Task {
+                let loc = CLLocation(latitude: c.latitude, longitude: c.longitude)
+                if let placemark = try? await CLGeocoder().reverseGeocodeLocation(loc).first {
+                    await MainActor.run {
+                        let formattedLine = [placemark.subThoroughfare, placemark.thoroughfare]
+                            .compactMap { $0 }
+                            .joined(separator: " ")
+                        if addressLine1.isEmpty, !formattedLine.isEmpty { addressLine1 = formattedLine }
+                        if city.isEmpty, let v = placemark.locality { city = v }
+                        if state.isEmpty, let v = placemark.administrativeArea { state = v }
+                        if postalCode.isEmpty, let v = placemark.postalCode { postalCode = v }
+                    }
+                }
+            }
+        }
+        }
+    }
+    @ViewBuilder private var siteVisitRow: some View {
+        // Steel-dealer site-visit affordance — most leads are added
+        // while the rep is physically at the consumer / dealer
+        // counter, so we default it on. Backend spawns the
+        // matching activity in the same round-trip. Gated strictly on
+        // the steel-dealer tenant (Tata / BMW) — NOT on any B2C lead —
+        // so the parent Kinematic tenant never sees it.
+        if ClientFeatures.isTataTiscon {
+            Section {
+                Toggle("Also log this lead as a Site Visit activity", isOn: $logAsSiteVisit)
+            } footer: {
+                Text("Creates a completed Site Visit activity tied to this lead — visible on the lead detail timeline. When the First Visit Date custom field is filled in, the activity is recorded as a First Site Visit instead.")
+            }
+        }
+    }
     /// City (and State) on their own, for a lead whose form has no address block —
     /// a B2B client that left `lead_form.address_on_b2b` off. City still belongs on
     /// every lead: the per-user city scope filters every lead row, B2B or B2C alike,
