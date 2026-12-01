@@ -218,6 +218,9 @@ enum SecondaryRoute: String, Identifiable {
     // Merged plant-visit capture (customer → plant/site → people met → product
     // forms). Universal CRM capability; opened from the CRM home.
     case plantVisit
+    // Help & Support — raise and follow support tickets with the Kinematic team. Ungated: every signed-in
+    // user can reach it (`menuEntryAllowed` falls through to true), exactly as on the web dashboard.
+    case support
     // Expense claims (module `field_expenses`) — reachable from the side menu for field-force tenants
     // and opened when an expense push is tapped.
     case expenses
@@ -284,7 +287,9 @@ enum SecondaryRoute: String, Identifiable {
     var requiredPackage: String? {
         switch self {
         // Universal — every client gets these
-        case .profile, .settings, .learning, .notifications, .sos, .leave, .crmHome, .plantVisit, .expenses, .timeline, .notificationTarget:
+        // `.support` is universal on purpose: Help & Support is ungated on the web dashboard too, so a
+        // client with no package at all can still tell us something is wrong.
+        case .profile, .settings, .learning, .notifications, .sos, .leave, .crmHome, .plantVisit, .expenses, .timeline, .notificationTarget, .support:
             return nil
         // Field Force
         case .broadcast, .leaderboard, .grievance, .visitlog, .stock, .activity, .camera:
@@ -379,6 +384,8 @@ class KiniAppState: ObservableObject {
     /// task_id). Set by PushAppDelegate on tap; kept for deeper deep-linking.
     @Published var pendingPushData: [String: String]? = nil
     /// An expense claim to open — set when an expense push is tapped (to review / approved / rejected with a remark / reimbursed).
+    /// The support ticket a tapped push named, consumed once by SupportTicketsView.
+    @Published var pendingSupportTicketId: String? = nil
     @Published var pendingExpenseClaimId: String? = nil
     /// With `pendingExpenseClaimId`: open that claim straight in the editor (a REJECTED claim's push, and the draft
     /// "Add today's travel to expenses" just created). False = just open the claim.

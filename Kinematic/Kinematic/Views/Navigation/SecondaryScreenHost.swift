@@ -69,6 +69,8 @@ struct SecondaryScreenHost: View {
                             LeaveHomeView()
                         case .expenses:
                             ExpenseClaimsView()
+                        case .support:
+                            SupportTicketsView()
                         case .timeline:
                             DayTimelineView()
                         case .notificationTarget:
