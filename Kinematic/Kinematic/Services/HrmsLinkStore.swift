@@ -25,6 +25,10 @@
 // menu redraw when an answer lands.
 
 import Foundation
+// `@Published` is Combine's, and this project builds with MEMBER_IMPORT_VISIBILITY on, so SwiftUI's re-export of
+// Combine does not count — the defining module has to be imported here by name or the class does not conform to
+// ObservableObject. Every other store in the app (IndustriesStore, the CRM view models) imports it the same way.
+import Combine
 import SwiftUI
 
 /// The decision, and where it is remembered. No actor, no published state: just the question "is this login linked?"
