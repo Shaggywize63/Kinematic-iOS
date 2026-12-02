@@ -2252,7 +2252,11 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
                 self.locationManager.pausesLocationUpdatesAutomatically = false
                 self.locationManager.showsBackgroundLocationIndicator = true
             } else {
-                print("📍 [LocationTrackingService] Skipping allowsBackgroundLocationUpdates — UIBackgroundModes:location not in Info.plist (free Apple ID dev build). Live tracking will pause when app is backgrounded.")
+                // Should never happen in a shipped build: Info.plist declares it.
+                // If it does, the trail silently stops the moment the phone is locked,
+                // which reads to everyone as "tracking is broken" — so say what is
+                // actually wrong rather than blaming the signing account.
+                print("📍 [LocationTrackingService] UIBackgroundModes:location MISSING from Info.plist — background location is OFF, so tracking will stop whenever the app is not in the foreground. Restore the key in Kinematic/Info.plist.")
             }
             #endif
         }

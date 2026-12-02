@@ -66,21 +66,27 @@
 		<key>UISceneConfigurations</key>
 		<dict/>
 	</dict>
-	<!-- UIBackgroundModes:[location] removed temporarily so a free
-	     Apple ID (without the paid Apple Developer Program) can sign
-	     dev builds. The background-modes entitlement is gated behind
-	     the paid program; with the key present, automatic signing
-	     fails at install with "missing entitlement" / install retries
-	     loop. Re-add when you upgrade to the paid program:
-	         <key>UIBackgroundModes</key>
-	         <array>
-	             <string>location</string>
-	         </array>
-	     LocationTrackingService already skips
-	     allowsBackgroundLocationUpdates on simulator and degrades to
-	     foreground-only when the entitlement isn't present, so the
-	     live-tracking ping pauses cleanly when the app is
-	     backgrounded — no crash. -->
+	<!-- REQUIRED for live tracking. Without this key iOS delivers location
+	     updates only while the app is in the foreground, so a rep's trail
+	     stops the moment they lock the phone — and no amount of granting
+	     permissions fixes it, because the missing piece is the app's own
+	     capability, not the user's choice. LocationTrackingService probes
+	     this key at runtime (KinematicApp.swift) and only sets
+	     allowsBackgroundLocationUpdates when it is present, so removing it
+	     degrades silently to foreground-only rather than crashing — which is
+	     exactly how it went unnoticed before.
+
+	     It was once removed so a FREE Apple ID could sign dev builds (the
+	     background-modes entitlement is gated behind the paid Apple Developer
+	     Program). That trade-off no longer applies: these builds go to
+	     TestFlight, which requires the paid program. If you ever need to sign
+	     with a free account again, override it in that build's settings rather
+	     than deleting it here — reps lose background tracking the moment it
+	     goes. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
