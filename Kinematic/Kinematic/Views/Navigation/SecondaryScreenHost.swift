@@ -106,6 +106,8 @@ struct SecondaryScreenHost: View {
                             StockBatchesView()
                         case .incentives:
                             MyIncentivesView()
+                        case .myHrms:
+                            MyHrmsHomeView()
                         case .secondarySales:
                             // Secondary-sales lightweight UI ships in a follow-up patch.
                             ComingSoonView()

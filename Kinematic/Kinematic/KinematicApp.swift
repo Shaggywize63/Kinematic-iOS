@@ -246,6 +246,11 @@ enum SecondaryRoute: String, Identifiable {
     // Rep-facing "My Incentives" — own earnings for the window. STRICT-gated on
     // `distribution_incentives` (off by default), same rationale as stockBatches.
     case incentives
+    // My HRMS — a person's OWN employment record, attendance, payslips and leave, from /api/v1/my/hrms. Universal
+    // (no package SKU): HRMS self-service is a person's own data, not a purchased module. It is gated instead on
+    // whether the login has an employment record behind it — `HrmsLinkStore`, which asks the server — so the menu
+    // row never leads to a dead end. The screen itself shows the server's sentence if the link is missing.
+    case myHrms
     var id: String { rawValue }
 
     /// Module ids that ship OFF by default AND must be gated STRICTLY — an empty
@@ -284,7 +289,8 @@ enum SecondaryRoute: String, Identifiable {
     var requiredPackage: String? {
         switch self {
         // Universal — every client gets these
-        case .profile, .settings, .learning, .notifications, .sos, .leave, .crmHome, .plantVisit, .expenses, .timeline, .notificationTarget:
+        case .profile, .settings, .learning, .notifications, .sos, .leave, .crmHome, .plantVisit, .expenses, .timeline, .notificationTarget,
+             .myHrms:
             return nil
         // Field Force
         case .broadcast, .leaderboard, .grievance, .visitlog, .stock, .activity, .camera:

@@ -430,6 +430,11 @@ enum ClientFeatures {
         case "leaderboard", "activity_feed", "log_visit", "stock":
                                   gate = hasFieldForce
         case "grievance":         gate = hasModule("grievances")
+        // My HRMS: not a purchased module — a person's own employment record. The gate is whether this login HAS an
+        // employment record behind it, which only the server knows (`HrmsLinkStore` asks once per identity and fails
+        // closed only on a real answer). Without that, the row would be a dead end for the many field logins in a
+        // tenant that has not adopted HRMS.
+        case "my_hrms":           gate = HrmsLink.isLinked()
         default:                  gate = true   // profile, notifications, learning_hub, emergency_sos: the hide flag only
         }
         return gate && (user?.menuVisible(id) ?? true)
