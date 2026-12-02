@@ -30,6 +30,11 @@ enum NotificationTarget: Equatable {
     case chatInbox
     /// The field-force Attendance tab, where check-in lives.
     case checkIn
+    /// A support ticket (Help & Support). The push carries `ticket_id`; without one the list is the
+    /// honest landing place, because "a ticket changed" with no ticket is not worth opening a screen for.
+    case supportTicket(String)
+    /// Help & Support with no particular ticket.
+    case support
     /// The in-app notification list — where a push with no screen of its own lands.
     case notificationList
 }
@@ -127,6 +132,12 @@ enum NotificationRoute {
         case "leave_request", "leave_cancelled", "att_reg_request": return .leaveApprovals
         case "leave_decision": return .leave
         case "att_reg_decision": return .regularization
+
+        // Support: every status change and team reply on a ticket the person raised. `support_ticket` is
+        // kept as an alias because rows written before the kind was registered carry that value.
+        case "support_ticket_update", "support_ticket":
+            if let id = nz(data["ticket_id"]) { return .supportTicket(id) }
+            return .support
 
         case "missed_visits": return .routePlans
         case "sos": return .sos

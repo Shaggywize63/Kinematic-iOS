@@ -364,6 +364,25 @@ struct NotificationsView: View {
 
 private struct NotificationRow: View {
     let n: AppNotification
+
+    /// ISO timestamp -> a date/time in the device's own zone.
+    ///
+    /// This used to print `ts.prefix(16)` with the "T" swapped out, i.e. the raw
+    /// UTC instant the API returns — so a notification always read hours behind
+    /// the phone's clock. Falls back to the old truncation only when the string
+    /// will not parse as ISO.
+    static func stamp(_ iso: String) -> String {
+        let withFractional = ISO8601DateFormatter()
+        withFractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let date = withFractional.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) else {
+            return String(iso.prefix(16)).replacingOccurrences(of: "T", with: " ")
+        }
+        let out = DateFormatter()
+        out.dateStyle = .medium
+        out.timeStyle = .short
+        return out.string(from: date)
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Circle().fill(n.is_read ? Color.gray.opacity(0.3) : Color.blue).frame(width: 8, height: 8).padding(.top, 6)
@@ -373,7 +392,7 @@ private struct NotificationRow: View {
                     Text(n.body).font(.caption).foregroundColor(.gray)
                 }
                 if let ts = n.created_at {
-                    Text(ts.prefix(16).replacingOccurrences(of: "T", with: " "))
+                    Text(Self.stamp(ts))
                         .font(.caption2).foregroundColor(.gray.opacity(0.7))
                 }
             }

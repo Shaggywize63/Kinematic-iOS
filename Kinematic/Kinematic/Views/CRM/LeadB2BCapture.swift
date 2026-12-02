@@ -157,8 +157,18 @@ private struct LeadContactRow: View {
                         query = name(ct)
                         results = []
                     } label: {
-                        Label(name(ct).isEmpty ? "Unnamed contact" : name(ct), systemImage: "person.crop.circle")
-                            .font(.subheadline)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label(name(ct).isEmpty ? "Unnamed contact" : name(ct), systemImage: "person.crop.circle")
+                                .font(.subheadline)
+                            // Company + designation, so same-named people at different companies are told apart.
+                            let sub = [ct.accountName, ct.title]
+                                .compactMap { $0?.trimmingCharacters(in: .whitespaces) }
+                                .filter { !$0.isEmpty }
+                                .joined(separator: " · ")
+                            if !sub.isEmpty {
+                                Text(sub).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
                     }
                 }
             }

@@ -24,7 +24,7 @@ struct SideMenuView: View {
     private static let defaultMenuOrder: [String] = [
         "crm", "plant_visit", "planogram", "book_order", "dealer_order", "collect_payment", "my_orders", "van_load", "distributor_stock", "log_damage",
         "stock_batches", "incentives", "profile", "my_hrms", "leave", "expenses", "timeline", "broadcast", "notifications",
-        "leaderboard", "activity_feed", "log_visit", "stock", "grievance", "learning_hub", "emergency_sos",
+        "leaderboard", "activity_feed", "log_visit", "stock", "grievance", "learning_hub", "support", "emergency_sos",
     ]
 
     /// The entries to draw, in the admin's order (`app_ui_config.layout.menu`: listed ids first, the rest in the built-in
@@ -126,6 +126,11 @@ struct SideMenuView: View {
 
         case "grievance":
             routeRow("grievance", icon: "exclamationmark.bubble.fill", title: "Grievance", color: Brand.red, route: .grievance)
+
+        // Help & Support — ungated, like the web dashboard: `menuEntryAllowed` has no case for it and falls
+        // through to true, so every signed-in user gets the row and an admin can still hide it.
+        case "support":
+            routeRow("support", icon: "lifepreserver", title: "Help & Support", color: Brand.info, route: .support)
 
         case "learning_hub":
             routeRow("learning_hub", icon: "sparkles", title: "Learning Hub", color: Brand.red, route: .learning)

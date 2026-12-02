@@ -269,7 +269,7 @@ enum CRMMoreLayout {
         MoreSection(id: "field", rows: ["nearest_leads"]),
         MoreSection(id: "workplace", rows: ["leave"]),
         MoreSection(id: "expenses", rows: ["expenses", "expense_approvals"]),
-        MoreSection(id: "insights", rows: ["dashboard", "reports", "lead_analytics"], keepsEmptyHeader: true),
+        MoreSection(id: "insights", rows: ["dashboard", "reports", "lead_analytics", "incentive"], keepsEmptyHeader: true),
     ]
 
     /// The sections that have something to show, in layout order, each with only its shown rows, in layout order. A section
