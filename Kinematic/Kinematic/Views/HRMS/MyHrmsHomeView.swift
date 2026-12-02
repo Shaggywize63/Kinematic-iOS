@@ -125,14 +125,18 @@ struct MyHrmsHomeView: View {
                         note(
                             icon: "questionmark.circle",
                             tint: Brand.caution,
-                            text: "\(facts.nothingRecorded) day\(facts.nothingRecorded == 1 ? "" : "s") this month have nothing recorded. A day nobody recorded isn't counted either way — raise it with HR before payroll runs."
+                            text: facts.nothingRecorded == 1
+                                ? "1 day this month has nothing recorded. A day nobody recorded isn't counted either way — raise it with HR before payroll runs."
+                                : "\(facts.nothingRecorded) days this month have nothing recorded. A day nobody recorded isn't counted either way — raise it with HR before payroll runs."
                         )
                     }
                     if facts.openCheckIns > 0 {
                         note(
                             icon: "clock.badge.exclamationmark",
                             tint: Brand.caution,
-                            text: "\(facts.openCheckIns) day\(facts.openCheckIns == 1 ? "" : "s") have a check-in with no check-out."
+                            text: facts.openCheckIns == 1
+                                ? "1 day has a check-in with no check-out."
+                                : "\(facts.openCheckIns) days have a check-in with no check-out."
                         )
                     }
                 }

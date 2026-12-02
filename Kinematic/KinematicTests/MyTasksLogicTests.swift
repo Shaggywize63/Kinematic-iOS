@@ -255,4 +255,70 @@ final class MyTasksLogicTests: XCTestCase {
     func testStatusFilterTitles() {
         XCTAssertEqual(MyTasksStatusFilter.allCases.map(\.title), ["All", "Open", "In progress", "Completed"])
     }
+
+    // MARK: - Mark complete / Reopen
+    //
+    // A task on this screen IS a `crm_activities` row — the same row the CRM activity timeline shows — so the
+    // action it offers must be decided by the SAME rule. If these two ever diverged, the same activity would
+    // offer different things depending on which screen you opened it from, and a tenant that requires an
+    // outcome before closing could be bypassed through My Tasks.
+
+    /// Decode a task from the exact shape /crm/my-tasks returns.
+    private func task(status: String?, completedAt: String? = nil, outcome: String? = nil) throws -> MyTask {
+        var json: [String: Any] = ["id": "11111111-1111-4111-8111-111111111111", "subject": "Call the dealer"]
+        if let status = status { json["status"] = status }
+        if let completedAt = completedAt { json["completed_at"] = completedAt }
+        if let outcome = outcome { json["outcome"] = outcome }
+        return try JSONDecoder().decode(MyTask.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    func testAnOpenTaskOffersMarkCompleteAndAClosedOneOffersReopen() throws {
+        XCTAssertEqual(ActivityCompletion.action(status: try task(status: "open").status, completedAt: nil), .markComplete)
+        XCTAssertEqual(ActivityCompletion.action(status: "in_progress", completedAt: nil), .markComplete)
+        XCTAssertEqual(ActivityCompletion.action(status: "completed", completedAt: nil), .reopen)
+        XCTAssertEqual(ActivityCompletion.action(status: "done", completedAt: nil), .reopen)
+        // Closed by a stamp alone, as an older row or the web dashboard leaves it.
+        XCTAssertEqual(ActivityCompletion.action(status: nil, completedAt: "2026-11-02T10:00:00Z"), .reopen)
+    }
+
+    func testACancelledTaskOffersNothingAtAll() {
+        // There is nothing to complete and nothing to reopen, so the row shows no button.
+        XCTAssertNil(ActivityCompletion.action(status: "cancelled", completedAt: nil))
+        XCTAssertNil(ActivityCompletion.action(status: "canceled", completedAt: nil))
+        // Even with a stamp: cancelled wins.
+        XCTAssertNil(ActivityCompletion.action(status: "cancelled", completedAt: "2026-11-02T10:00:00Z"))
+    }
+
+    func testTheRowUsesTheSAMERuleAsTheActivityTimelineForTheSameTask() throws {
+        for (status, stamp) in [("open", nil), ("in_progress", nil), ("completed", nil), ("cancelled", nil),
+                                (nil, "2026-11-02T10:00:00Z")] as [(String?, String?)] {
+            let t = try task(status: status, completedAt: stamp)
+            // What the My Tasks row asks for…
+            let fromTask = ActivityCompletion.action(status: t.status, completedAt: t.completedAt)
+            // …is what the shared rule says, which is exactly what the timeline's row asks.
+            XCTAssertEqual(fromTask, ActivityCompletion.action(status: status, completedAt: stamp))
+        }
+    }
+
+    func testTheBodySentIsTheSharedOneSoAClosedTaskIsClosedEverywhere() {
+        let now = Date(timeIntervalSince1970: 1_793_000_000)
+        let close = ActivityCompletion.body(completed: true, now: now)
+        XCTAssertEqual(close["status"] as? String, "completed")
+        XCTAssertNotNil(close["completed_at"] as? String)
+        let reopen = ActivityCompletion.body(completed: false, now: now)
+        XCTAssertEqual(reopen["status"] as? String, "open")
+        // Reopen must send an EXPLICIT null, or the row stays completed.
+        XCTAssertTrue(reopen["completed_at"] is NSNull)
+    }
+
+    func testATaskCarriesItsOutcomeSoARequiredOutcomeCannotBeBypassedHere() throws {
+        // Without this field My Tasks would close a task without the outcome the timeline insists on.
+        XCTAssertEqual(try task(status: "open", outcome: "Dealer agreed to 20 cases").outcome, "Dealer agreed to 20 cases")
+        XCTAssertNil(try task(status: "open").outcome)
+        // The prompt is only for a Spark tenant marking something complete, and only when nothing is recorded yet.
+        XCTAssertTrue(SparkActivityOutcome.needsPromptOnComplete(spark: true, action: .markComplete, existingOutcome: nil))
+        XCTAssertFalse(SparkActivityOutcome.needsPromptOnComplete(spark: true, action: .markComplete, existingOutcome: "Already noted"))
+        XCTAssertFalse(SparkActivityOutcome.needsPromptOnComplete(spark: true, action: .reopen, existingOutcome: nil))
+        XCTAssertFalse(SparkActivityOutcome.needsPromptOnComplete(spark: false, action: .markComplete, existingOutcome: nil))
+    }
 }

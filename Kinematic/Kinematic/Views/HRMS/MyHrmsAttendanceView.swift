@@ -185,7 +185,9 @@ struct MyHrmsAttendanceView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if facts.openCheckIns > 0 {
-                Text("\(facts.openCheckIns) day\(facts.openCheckIns == 1 ? "" : "s") have a check-in with no check-out.")
+                Text(facts.openCheckIns == 1
+                     ? "1 day has a check-in with no check-out."
+                     : "\(facts.openCheckIns) days have a check-in with no check-out.")
                     .font(.system(size: 12))
                     .foregroundColor(Brand.caution)
                     .fixedSize(horizontal: false, vertical: true)
