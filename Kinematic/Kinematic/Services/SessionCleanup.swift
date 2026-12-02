@@ -11,6 +11,8 @@
 //    • the cached Home and Route-plan payloads (shown instead of a fresh load when the next one fails),
 //    • the last-known `owner_assignment` value remembered per user + client (`OwnerAssignmentCache`),
 //    • the last attendance rules answer remembered per user (`AttendanceRulesCache`),
+//    • whether their login had an HRMS employment record behind it (`HrmsLink`) — the one boolean that decides
+//      whether the My HRMS menu row is drawn, and the only thing that module writes to disk,
 //    • the visits they started on a form and have not closed (`FormVisitStore`), and what they chose on "Add today's
 //      travel to expenses?" (`TravelPromptStore`).
 //  What is left alone on purpose: the rate-the-app prompt's counters (`RatePromptStore`) — per device, not per person.
@@ -45,6 +47,7 @@ enum SessionCleanup {
     static let userDefaultsKeyPrefixes: [String] = [
         OwnerAssignmentCache.keyPrefix,   // "lead_owner_admin_only."
         AttendanceRulesCache.keyPrefix,   // "attendance_rules." — the last attendance rules answer, per user
+        HrmsLink.keyPrefix,               // "hrms_linked." — whether this login has an HRMS employment record, per user
     ]
 
     /// The keys to remove, given the keys that exist: the fixed ones, then each existing key with a listed prefix.
