@@ -305,6 +305,11 @@ struct CRMMoreMenu: View {
                 themeRow("Light",  appTheme: .light,  icon: "sun.max.fill")
                 themeRow("Dark",   appTheme: .dark,   icon: "moon.stars.fill")
             }
+            // Language — the same picker the field-force Settings screen has, for CRM-only users.
+            Section("Language") {
+                LanguagePicker()
+                    .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+            }
             if let onExit, ClientFeatures.crmMoreVisible("switch_ff") {
                 Section {
                     Button(action: onExit) {

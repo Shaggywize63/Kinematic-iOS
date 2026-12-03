@@ -435,6 +435,10 @@ class KiniAppState: ObservableObject {
     @Published var theme: AppTheme = .system {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: "app_theme") }
     }
+    /// The language the app is shown in (Settings → Language). Saved on this device.
+    @Published var language: AppLanguage = AppLanguage.saved {
+        didSet { if language != oldValue { language.persist(); L10n.current = language } }
+    }
     
     // --- Visit Management ---
     @Published var activeVisitId: String? = nil
@@ -4321,6 +4325,11 @@ struct KinematicApp: App {
             ContentView()
                 .environmentObject(locationService)
                 .environmentObject(appState)
+                // The chosen language. The locale is what SwiftUI translates literals with; the id
+                // rebuilds the screens on a change, so labels that were worked out as plain strings
+                // (L10n.t) are worked out again in the new language.
+                .environment(\.locale, appState.language.locale)
+                .id(appState.language)
                 .preferredColorScheme(appState.theme == .system ? nil : (appState.theme == .dark ? .dark : .light))
                 .task {
                     // App-launch security check. We can't gate the
@@ -4416,6 +4425,7 @@ struct KinematicApp: App {
                 if showSplash {
                     SplashView()
                         .preferredColorScheme(appState.theme == .system ? nil : (appState.theme == .dark ? .dark : .light))
+                        .environment(\.locale, appState.language.locale)
                         .transition(.opacity)
                         .zIndex(10)
                 }

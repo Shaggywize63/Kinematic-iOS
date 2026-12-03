@@ -781,6 +781,21 @@ struct SettingsView: View {
             .background(Color.white.opacity(0.03))
             .cornerRadius(24)
             .padding(.horizontal)
+
+            // Language — English, Hindi or Kannada. Applies at once and is remembered on this device.
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Language")
+                    .font(.headline)
+                    .foregroundColor(.white)
+                Text("Choose the language the app is shown in")
+                    .font(.caption)
+                    .foregroundColor(.gray)
+                LanguagePicker()
+            }
+            .padding(20)
+            .background(Color.white.opacity(0.03))
+            .cornerRadius(24)
+            .padding(.horizontal)
         }
         }
     }
