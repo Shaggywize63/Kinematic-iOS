@@ -121,7 +121,7 @@ struct MyTasksView: View {
             ForEach(vm.sections) { group in
                 Section {
                     ForEach(group.tasks) { task in
-                        MyTaskRow(task: task)
+                        MyTaskRow(task: task) { t, done in await vm.setCompleted(t, completed: done) }
                     }
                 } header: {
                     HStack {
@@ -138,21 +138,74 @@ struct MyTasksView: View {
         }
         .listStyle(.insetGrouped)
         .refreshable { await vm.refresh() }
+        // The server's own sentence when a close / reopen is refused, shown as written.
+        .alert("Couldn't update the task", isPresented: Binding(
+            get: { vm.completionError != nil },
+            set: { if !$0 { vm.completionError = nil } }
+        )) {
+            Button("OK", role: .cancel) { vm.completionError = nil }
+        } message: {
+            Text(vm.completionError ?? "")
+        }
     }
 }
 
 /// One task row. Navigates to the linked lead when there is one; otherwise it
 /// is a plain, non-tappable row (the task may link only a contact / deal).
+///
+/// MARK COMPLETE / REOPEN. A task here IS a `crm_activities` row, so the action is gated by the SAME
+/// `ActivityCompletion.action` rules as the CRM activity timeline: nothing is offered on a cancelled task, a
+/// closed one offers Reopen, anything else offers Mark complete. A Spark tenant is asked for the outcome first,
+/// exactly as the timeline asks — otherwise this list would be a way round a rule that screen enforces.
+///
+/// The button is a SIBLING of the NavigationLink, never inside it: a button inside a link's label has its tap
+/// swallowed by the navigation.
 private struct MyTaskRow: View {
     let task: MyTask
+    let onSetComplete: (MyTask, Bool) async -> Void
+
+    @State private var askingOutcome = false
+
+    /// Which action this task offers, or nil for a cancelled one.
+    private var action: ActivityCompletion.Action? {
+        ActivityCompletion.action(status: task.status, completedAt: task.completedAt)
+    }
+
+    /// A Spark tenant records what came of a task before it can be closed.
+    private var needsOutcome: Bool {
+        guard let kind = action else { return false }
+        return SparkActivityOutcome.needsPromptOnComplete(
+            spark: SparkJourney.isActive, action: kind, existingOutcome: task.outcome
+        )
+    }
 
     var body: some View {
-        if let leadId = task.leadId, !leadId.isEmpty {
-            NavigationLink(destination: LeadDetailView(leadId: leadId)) {
+        VStack(alignment: .leading, spacing: 8) {
+            if let leadId = task.leadId, !leadId.isEmpty {
+                NavigationLink(destination: LeadDetailView(leadId: leadId)) {
+                    rowBody
+                }
+            } else {
                 rowBody
             }
-        } else {
-            rowBody
+
+            if let kind = action {
+                ActivityCompletionButton(kind: kind) {
+                    if needsOutcome {
+                        askingOutcome = true
+                    } else {
+                        await onSetComplete(task, kind.targetCompleted)
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $askingOutcome) {
+            SparkOutcomePromptSheet(subject: task.displayTitle) { text in
+                _ = try await CRMService.shared.updateActivity(
+                    id: task.id, body: SparkActivityOutcome.saveBody(text)
+                )
+                await onSetComplete(task, true)
+            }
         }
     }
 

@@ -31,6 +31,9 @@ enum NavActions {
         NavAction(id: "collect_payment", icon: "indianrupeesign.circle.fill",     defaultTitle: "Collect Payment", color: .green,    target: .route(.paymentCollect)),
         NavAction(id: "my_orders",       icon: "cart.fill",                       defaultTitle: "My Orders",       color: .indigo,   target: .route(.orderHistory)),
         NavAction(id: "leave",           icon: "calendar.badge.clock",            defaultTitle: "Leave",           color: .teal,     target: .route(.leave)),
+        // My HRMS — my own record, attendance, payslips and leave. In this table so the side menu and the bottom
+        // bar open the same screen with the same symbol and the same label, including an admin's rename.
+        NavAction(id: "my_hrms",         icon: "person.text.rectangle.fill",      defaultTitle: "My HRMS",         color: Brand.navy, target: .route(.myHrms)),
         NavAction(id: "timeline",        icon: "clock.arrow.circlepath",          defaultTitle: "Timeline",        color: .blue,     target: .route(.timeline)),
         NavAction(id: "broadcast",       icon: "megaphone.fill",                  defaultTitle: "Broadcasts",      color: .red,      target: .route(.broadcast)),
         NavAction(id: "notifications",   icon: "bell.fill",                       defaultTitle: "Notifications",   color: Brand.red, target: .route(.notifications)),

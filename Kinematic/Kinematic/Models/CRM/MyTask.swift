@@ -43,6 +43,10 @@ struct MyTask: Codable, Identifiable, Hashable {
     let assignedByName: String?
     /// Server-computed: the task is open and past its due date. Never nil.
     let isOverdue: Bool
+    /// What came of it. Carried because a Spark tenant must record an outcome BEFORE a task can be marked
+    /// complete: without this field the My Tasks list would be a way round a rule the CRM timeline enforces,
+    /// and the same activity would demand different things depending on which screen you closed it from.
+    let outcome: String?
 
     enum CodingKeys: String, CodingKey {
         case id, type, subject, body, status
@@ -68,6 +72,7 @@ struct MyTask: Codable, Identifiable, Hashable {
         case assignedBy = "assigned_by"
         case assignedByName = "assigned_by_name"
         case isOverdue = "is_overdue"
+        case outcome
     }
 
     init(from decoder: Decoder) throws {
@@ -99,6 +104,7 @@ struct MyTask: Codable, Identifiable, Hashable {
         self.assignedBy = try c.decodeIfPresent(String.self, forKey: .assignedBy)
         self.assignedByName = try c.decodeIfPresent(String.self, forKey: .assignedByName)
         self.isOverdue = (try c.decodeIfPresent(Bool.self, forKey: .isOverdue)) ?? false
+        self.outcome = try c.decodeIfPresent(String.self, forKey: .outcome)
     }
 
     // MARK: Display helpers

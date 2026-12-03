@@ -16,6 +16,8 @@ final class MyTasksViewModel: ObservableObject {
     /// True once the first load has returned (so the screen can tell "still
     /// loading" from a genuinely empty list).
     @Published private(set) var didLoad = false
+    /// Set when a Mark complete / Reopen PATCH fails — the server's own message, shown as written.
+    @Published var completionError: String?
 
     private let api = CRMService.shared
 
@@ -52,5 +54,24 @@ final class MyTasksViewModel: ObservableObject {
         guard on != overdueOnly else { return }
         overdueOnly = on
         await refresh()
+    }
+
+    /// Close a task, or reopen one.
+    ///
+    /// A task on this screen IS a `crm_activities` row — the same row the CRM activity timeline shows — so this
+    /// goes through the SAME endpoint and the same `ActivityCompletion` body as the timeline's button. One path,
+    /// so a task cannot end up closed in one screen and open in the other.
+    ///
+    /// It REFETCHES rather than patching the row in place, because the backend owns the status and overdue
+    /// filtering (see `refresh()`): a task just completed may legitimately drop out of an "Open" filter, and
+    /// editing the local copy would leave it sitting in a list it no longer belongs to.
+    func setCompleted(_ task: MyTask, completed: Bool) async {
+        do {
+            _ = try await api.setActivityCompleted(id: task.id, completed: completed)
+            completionError = nil
+            await refresh()
+        } catch {
+            completionError = error.localizedDescription
+        }
     }
 }

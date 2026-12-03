@@ -14,14 +14,17 @@ struct SideMenuView: View {
     @State private var showPlanogram = false
     /// Master-admin "View as User" read-only impersonation search sheet.
     @State private var showImpersonate = false
+    /// Whether this login has an employment record behind it — the only gate on the My HRMS row. Observed so the
+    /// row appears as soon as the server answers, rather than on the next launch.
+    @ObservedObject private var hrmsLink = HrmsLinkStore.shared
 
     /// The entries below Dashboard in the order the built-in menu has always drawn them. Dashboard (first) and Settings (last)
     /// are fixed and not part of the list. Each entry's package / module / tenant gate and hide flag live in
     /// `ClientFeatures.menuEntryAllowed`, which the bottom bar's action tabs share.
     private static let defaultMenuOrder: [String] = [
         "crm", "plant_visit", "planogram", "book_order", "dealer_order", "collect_payment", "my_orders", "van_load", "distributor_stock", "log_damage",
-        "stock_batches", "incentives", "profile", "leave", "expenses", "timeline", "broadcast", "notifications",
-        "leaderboard", "activity_feed", "log_visit", "stock", "grievance", "learning_hub", "emergency_sos",
+        "stock_batches", "incentives", "profile", "my_hrms", "leave", "expenses", "timeline", "broadcast", "notifications",
+        "leaderboard", "activity_feed", "log_visit", "stock", "grievance", "learning_hub", "support", "emergency_sos",
     ]
 
     /// The entries to draw, in the admin's order (`app_ui_config.layout.menu`: listed ids first, the rest in the built-in
@@ -124,6 +127,11 @@ struct SideMenuView: View {
         case "grievance":
             routeRow("grievance", icon: "exclamationmark.bubble.fill", title: "Grievance", color: Brand.red, route: .grievance)
 
+        // Help & Support — ungated, like the web dashboard: `menuEntryAllowed` has no case for it and falls
+        // through to true, so every signed-in user gets the row and an admin can still hide it.
+        case "support":
+            routeRow("support", icon: "lifepreserver", title: "Help & Support", color: Brand.info, route: .support)
+
         case "learning_hub":
             routeRow("learning_hub", icon: "sparkles", title: "Learning Hub", color: Brand.red, route: .learning)
 
@@ -157,6 +165,9 @@ struct SideMenuView: View {
             }
         }
         .allowsHitTesting(isOpen)
+        // Asked once per identity, the first time the menu is drawn: the My HRMS row only exists for somebody whose
+        // login is linked to an employment record, and only the server knows that.
+        .onAppear { hrmsLink.ensureProbed() }
         .fullScreenCover(isPresented: $showCRM) {
             // CRMTabView is the dedicated CRM module shell — 5 bottom tabs
             // (Dashboard / Leads / Pipeline / Activities / More). The "More"

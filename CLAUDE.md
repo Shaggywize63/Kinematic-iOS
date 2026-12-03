@@ -33,10 +33,31 @@ forms. We have repeatedly had bugs where one render site was missed
 Source / Owner on Edit, B2C profile card on Detail). PRs that add
 a field without the gate WILL be reverted.
 
+## App language — English, Hindi, Kannada
+
+The app is written in English; `Kinematic/Kinematic/Localizable.xcstrings` translates that English text
+into Hindi (`hi`) and Kannada (`kn`). The language is chosen in Settings (`LanguagePicker`), stored as
+`app_language`, and applied at the app root (`AppLanguage`, `L10n` in `Utilities/AppLanguage.swift`).
+
+- A **literal** (`Text("Cancel")`, `Button("Save")`, `.navigationTitle("Leads")`) is translated by SwiftUI
+  from the catalog. A **String** (`Text(title)`) goes through `L10n.t` via a disfavoured initialiser and is
+  shown verbatim. Either way the key is the English text itself, and a missing entry shows in English.
+- **When you add or reword on-screen text, add its `hi` and `kn` entries to the catalog in the same PR.**
+  Keep trailing `…` `:` `?` and names like KINI, CRM, GPS, ₹ as they are in the English.
+- Do not mark catalog entries `"extractionState": "manual"`: Xcode 26 generates a Swift symbol per manual
+  key and keys differing only by case (`Account` / `ACCOUNT`) fail the build.
+- Not translated yet: literals with interpolation (`Text("\(count) leads")`) and the widget extension.
+
 ## Build / check
 - Xcode 26 / iOS 26 toolchain. CI builds via fastlane.
 
 ## Release — version bumps
+- **Every PR that changes app code bumps the marketing version to the next
+  patch** (1.3.13 -> 1.3.14) with `./bump_version.sh patch`, before it is
+  merged. Not "when we remember at release time": a build that reaches
+  TestFlight on a version already approved is rejected ("pre-release train
+  closed"), and working out afterwards which merge should have carried the bump
+  is far more painful than one line per PR.
 - NEVER hand-edit `MARKETING_VERSION` in the Xcode project. Doing so
   repeatedly broke TestFlight uploads: a version that wasn't higher than
   the last approved one ("pre-release train closed") and app/widget

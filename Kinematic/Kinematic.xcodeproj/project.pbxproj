@@ -18,6 +18,7 @@
 		AB0000000000000000000B66 /* DealLineDetailsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000A66 /* DealLineDetailsTests.swift */; };
 		AB0000000000000000000B67 /* SampleInvoicesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000A67 /* SampleInvoicesTests.swift */; };
 		AB0000000000000000000B68 /* MyTasksLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000A68 /* MyTasksLogicTests.swift */; };
+		AB0000000000000000000B69 /* HrmsSelfTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000A69 /* HrmsSelfTests.swift */; };
 		603F42ED8CD38971163EF80B /* KinematicFaceEmbedder.mlmodel in Sources */ = {isa = PBXBuildFile; fileRef = 1DDB4F0BA787396515A14657 /* KinematicFaceEmbedder.mlmodel */; };
 		AB0000000000000000000020 /* APIEnvelopeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000010 /* APIEnvelopeTests.swift */; };
 		AB0000000000000000000021 /* AnyJSONTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000011 /* AnyJSONTests.swift */; };
@@ -105,6 +106,7 @@
 		AB0000000000000000000A66 /* DealLineDetailsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DealLineDetailsTests.swift; sourceTree = "<group>"; };
 		AB0000000000000000000A67 /* SampleInvoicesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleInvoicesTests.swift; sourceTree = "<group>"; };
 		AB0000000000000000000A68 /* MyTasksLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyTasksLogicTests.swift; sourceTree = "<group>"; };
+		AB0000000000000000000A69 /* HrmsSelfTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HrmsSelfTests.swift; sourceTree = "<group>"; };
 		1DDB4F0BA787396515A14657 /* KinematicFaceEmbedder.mlmodel */ = {isa = PBXFileReference; lastKnownFileType = file.mlmodel; name = KinematicFaceEmbedder.mlmodel; path = Kinematic/KinematicFaceEmbedder.mlmodel; sourceTree = SOURCE_ROOT; };
 		8E096DC52F94AFE0003D8F01 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		8E096DC72F94AFE0003D8F01 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
@@ -290,6 +292,7 @@
 				AB0000000000000000000A66 /* DealLineDetailsTests.swift */,
 				AB0000000000000000000A67 /* SampleInvoicesTests.swift */,
 				AB0000000000000000000A68 /* MyTasksLogicTests.swift */,
+				AB0000000000000000000A69 /* HrmsSelfTests.swift */,
 			);
 			path = KinematicTests;
 			sourceTree = "<group>";
@@ -391,6 +394,8 @@
 			knownRegions = (
 				en,
 				Base,
+				hi,
+				kn,
 			);
 			mainGroup = 8E6066DC2F84E703009FFCFF;
 			minimizedProjectReferenceProxies = 1;
@@ -494,6 +499,7 @@
 				AB0000000000000000000B66 /* DealLineDetailsTests.swift in Sources */,
 				AB0000000000000000000B67 /* SampleInvoicesTests.swift in Sources */,
 				AB0000000000000000000B68 /* MyTasksLogicTests.swift in Sources */,
+				AB0000000000000000000B69 /* HrmsSelfTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -653,7 +659,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.4;
-				MARKETING_VERSION = 1.3.12;
+				MARKETING_VERSION = 1.3.19;
 				PRODUCT_BUNDLE_IDENTIFIER = com.shaggywize63.kinematic;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -690,7 +696,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.4;
-				MARKETING_VERSION = 1.3.12;
+				MARKETING_VERSION = 1.3.19;
 				PRODUCT_BUNDLE_IDENTIFIER = com.shaggywize63.kinematic;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -784,7 +790,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.3.12;
+				MARKETING_VERSION = 1.3.19;
 				MTL_FAST_MATH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.shaggywize63.kinematic.KinematicWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -817,7 +823,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.3.12;
+				MARKETING_VERSION = 1.3.19;
 				MTL_FAST_MATH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.shaggywize63.kinematic.KinematicWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";

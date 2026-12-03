@@ -218,6 +218,9 @@ enum SecondaryRoute: String, Identifiable {
     // Merged plant-visit capture (customer → plant/site → people met → product
     // forms). Universal CRM capability; opened from the CRM home.
     case plantVisit
+    // Help & Support — raise and follow support tickets with the Kinematic team. Ungated: every signed-in
+    // user can reach it (`menuEntryAllowed` falls through to true), exactly as on the web dashboard.
+    case support
     // Expense claims (module `field_expenses`) — reachable from the side menu for field-force tenants
     // and opened when an expense push is tapped.
     case expenses
@@ -246,6 +249,11 @@ enum SecondaryRoute: String, Identifiable {
     // Rep-facing "My Incentives" — own earnings for the window. STRICT-gated on
     // `distribution_incentives` (off by default), same rationale as stockBatches.
     case incentives
+    // My HRMS — a person's OWN employment record, attendance, payslips and leave, from /api/v1/my/hrms. Universal
+    // (no package SKU): HRMS self-service is a person's own data, not a purchased module. It is gated instead on
+    // whether the login has an employment record behind it — `HrmsLinkStore`, which asks the server — so the menu
+    // row never leads to a dead end. The screen itself shows the server's sentence if the link is missing.
+    case myHrms
     var id: String { rawValue }
 
     /// Module ids that ship OFF by default AND must be gated STRICTLY — an empty
@@ -284,7 +292,12 @@ enum SecondaryRoute: String, Identifiable {
     var requiredPackage: String? {
         switch self {
         // Universal — every client gets these
-        case .profile, .settings, .learning, .notifications, .sos, .leave, .crmHome, .plantVisit, .expenses, .timeline, .notificationTarget:
+        // `.support` is universal on purpose: Help & Support is ungated on the web dashboard too, so a
+        // client with no package at all can still tell us something is wrong. `.myHrms` is universal for a
+        // different reason: HRMS self-service is a person's OWN record, not a module a client buys — it is gated
+        // instead on whether their login has an employment record behind it (`HrmsLink`).
+        case .profile, .settings, .learning, .notifications, .sos, .leave, .crmHome, .plantVisit, .expenses, .timeline, .notificationTarget,
+             .support, .myHrms:
             return nil
         // Field Force
         case .broadcast, .leaderboard, .grievance, .visitlog, .stock, .activity, .camera:
@@ -379,6 +392,8 @@ class KiniAppState: ObservableObject {
     /// task_id). Set by PushAppDelegate on tap; kept for deeper deep-linking.
     @Published var pendingPushData: [String: String]? = nil
     /// An expense claim to open — set when an expense push is tapped (to review / approved / rejected with a remark / reimbursed).
+    /// The support ticket a tapped push named, consumed once by SupportTicketsView.
+    @Published var pendingSupportTicketId: String? = nil
     @Published var pendingExpenseClaimId: String? = nil
     /// With `pendingExpenseClaimId`: open that claim straight in the editor (a REJECTED claim's push, and the draft
     /// "Add today's travel to expenses" just created). False = just open the claim.
@@ -419,6 +434,10 @@ class KiniAppState: ObservableObject {
     @Published var needsReAuth: Bool = false
     @Published var theme: AppTheme = .system {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: "app_theme") }
+    }
+    /// The language the app is shown in (Settings → Language). Saved on this device.
+    @Published var language: AppLanguage = AppLanguage.saved {
+        didSet { if language != oldValue { language.persist(); L10n.current = language } }
     }
     
     // --- Visit Management ---
@@ -2245,7 +2264,11 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
                 self.locationManager.pausesLocationUpdatesAutomatically = false
                 self.locationManager.showsBackgroundLocationIndicator = true
             } else {
-                print("📍 [LocationTrackingService] Skipping allowsBackgroundLocationUpdates — UIBackgroundModes:location not in Info.plist (free Apple ID dev build). Live tracking will pause when app is backgrounded.")
+                // Should never happen in a shipped build: Info.plist declares it.
+                // If it does, the trail silently stops the moment the phone is locked,
+                // which reads to everyone as "tracking is broken" — so say what is
+                // actually wrong rather than blaming the signing account.
+                print("📍 [LocationTrackingService] UIBackgroundModes:location MISSING from Info.plist — background location is OFF, so tracking will stop whenever the app is not in the foreground. Restore the key in Kinematic/Info.plist.")
             }
             #endif
         }
@@ -4302,6 +4325,11 @@ struct KinematicApp: App {
             ContentView()
                 .environmentObject(locationService)
                 .environmentObject(appState)
+                // The chosen language. The locale is what SwiftUI translates literals with; the id
+                // rebuilds the screens on a change, so labels that were worked out as plain strings
+                // (L10n.t) are worked out again in the new language.
+                .environment(\.locale, appState.language.locale)
+                .id(appState.language)
                 .preferredColorScheme(appState.theme == .system ? nil : (appState.theme == .dark ? .dark : .light))
                 .task {
                     // App-launch security check. We can't gate the
@@ -4397,6 +4425,7 @@ struct KinematicApp: App {
                 if showSplash {
                     SplashView()
                         .preferredColorScheme(appState.theme == .system ? nil : (appState.theme == .dark ? .dark : .light))
+                        .environment(\.locale, appState.language.locale)
                         .transition(.opacity)
                         .zIndex(10)
                 }

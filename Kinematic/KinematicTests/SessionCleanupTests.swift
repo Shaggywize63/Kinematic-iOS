@@ -35,7 +35,7 @@ final class SessionCleanupTests: XCTestCase {
             "form_visit_sessions",
             "travel_prompt_memory",
         ])
-        XCTAssertEqual(SessionCleanup.userDefaultsKeyPrefixes, ["lead_owner_admin_only.", "attendance_rules."])
+        XCTAssertEqual(SessionCleanup.userDefaultsKeyPrefixes, ["lead_owner_admin_only.", "attendance_rules.", "hrms_linked."])
     }
 
     func testTheVisitAndTravelMemoryAreTheirsAndGoAtSignOut() {
