@@ -94,6 +94,33 @@ extension Text {
     }
 }
 
+// The same for the other places a `String` label reaches the screen. Each is disfavoured for the same
+// reason as `Text` above: a literal keeps resolving to SwiftUI's own `LocalizedStringKey` version.
+
+extension Label where Title == Text, Icon == Image {
+    /// `Label(title, systemImage:)` with a `String` title.
+    @_disfavoredOverload
+    init(_ title: String, systemImage name: String) {
+        self.init { Text(verbatim: L10n.t(title)) } icon: { Image(systemName: name) }
+    }
+}
+
+extension Button where Label == Text {
+    /// `Button(title) { … }` with a `String` title.
+    @_disfavoredOverload
+    init(_ title: String, action: @escaping () -> Void) {
+        self.init(action: action) { Text(verbatim: L10n.t(title)) }
+    }
+}
+
+extension View {
+    /// `.navigationTitle(title)` with a `String` title.
+    @_disfavoredOverload
+    func navigationTitle(_ title: String) -> some View {
+        navigationTitle(Text(verbatim: L10n.t(title)))
+    }
+}
+
 /// The language picker, used by both settings screens. Each row shows the language in its own script.
 struct LanguagePicker: View {
     @ObservedObject private var appState = KiniAppState.shared
