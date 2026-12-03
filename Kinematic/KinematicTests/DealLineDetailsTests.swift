@@ -299,6 +299,18 @@ final class DealLineDetailsTests: XCTestCase {
         XCTAssertNil(DealLineItems.orderedTotal([line("x")]))
     }
 
+    /// A locally-previewed line (no server line_total) is NET of GST — unit_price is already the net
+    /// price, so the fallback must not re-add the product's tax the way it used to.
+    func testQuotedFallbackIsNetOfGst() {
+        let taxed = DealLineItem(id: "t", quantity: 2, unitPrice: 100, taxPct: 18, lineTotal: nil)
+        XCTAssertEqual(taxed.quotedValue, 200, accuracy: 0.0001)   // not 236
+        let discounted = DealLineItem(id: "d", quantity: 1, unitPrice: 100, discountPct: 10, taxPct: 18, lineTotal: nil)
+        XCTAssertEqual(discounted.quotedValue, 90, accuracy: 0.0001) // discount kept, GST dropped
+        // When the server sends a (net) line_total it still wins.
+        let saved = DealLineItem(id: "s", quantity: 2, unitPrice: 100, taxPct: 18, lineTotal: 200)
+        XCTAssertEqual(saved.quotedValue, 200, accuracy: 0.0001)
+    }
+
     // MARK: - Detail rows
 
     func testDetailRowsHideBlankValues() {
