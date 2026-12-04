@@ -288,7 +288,7 @@ struct MarketingVisitView: View {
                     TextField(fieldOverrides.labelFor("phone", defaultLabel: "Phone (10 digits)", isB2C: isB2C),
                               text: Binding(
                                 get: { phone },
-                                set: { phone = String($0.filter { $0.isNumber }.prefix(10)) }
+                                set: { phone = normalizeIndianMobileInput($0) }
                               ))
                         .keyboardType(.phonePad)
                 }

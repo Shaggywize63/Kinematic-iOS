@@ -116,9 +116,15 @@ struct LeadScanCardView: View {
     }
 
     private func scan(_ image: UIImage) async {
-        // Downscale long edge to ~1024px and JPEG-encode at ~0.7 so the
-        // base64 body stays well under the 2 MB backend limit.
-        guard let data = KinematicRepository.compressForUpload(image, maxDim: 1024, targetKB: 1500),
+        // Downscale the long edge to ~1600px — NOT 1024. A visiting card is 85mm wide with 6-8pt print, and
+        // at 1024px a phone number or an email loses the strokes that tell 6 from 8 and rn from m, which is a
+        // large part of why scans came back wrong. ~1568px is as much as the vision model uses, so going
+        // beyond this would cost bytes and buy nothing.
+        //
+        // The byte budget comes DOWN as the resolution goes up: /scan-card is not in the backend's
+        // large-body list, so it takes the 2 MB express limit, and base64 inflates a JPEG by a third.
+        // 900 KB leaves the encoded body around 1.2 MB, comfortably inside it; 1500 KB did not.
+        guard let data = KinematicRepository.compressForUpload(image, maxDim: 1600, targetKB: 900),
               !data.isEmpty else {
             await MainActor.run { scanError = "Couldn't process the photo. Try again." }
             return
