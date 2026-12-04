@@ -251,12 +251,15 @@ struct LineDetailRow: Equatable {
 }
 
 extension DealLineItem {
-    /// Quoted value: the server's line total, else quantity x unit price (with discount / tax when given).
+    /// Quoted value: the server's line total (which is NET of GST for connected-B2B deals), else
+    /// quantity x unit price with discount. The deal value is recorded NET — unit_price is already the
+    /// net price — so a locally-previewed line must NOT add GST (the server's crm_recompute_deal_amount
+    /// trigger and the API's presentLine both leave GST out). Dropping the old (1 + tax/100) factor keeps
+    /// a just-added line in step with what gets saved.
     var quotedValue: Double {
         if let lineTotal { return lineTotal }
         let discount = discountPct ?? 0
-        let tax = taxPct ?? 0
-        return quantity * unitPrice * (1 - discount / 100) * (1 + tax / 100)
+        return quantity * unitPrice * (1 - discount / 100)
     }
 
     private static func clean(_ s: String?) -> String? {
