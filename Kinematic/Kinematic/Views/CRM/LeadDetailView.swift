@@ -170,25 +170,34 @@ struct LeadDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let lead = vm.lead {
+                    // Every card below is gated on `fieldOverrides.showSection`, the per-client section
+                    // switches set in Client Management -> Pages & Sections. `showSection` is false until the
+                    // settings are back, so a card the admin switched off never flashes up first — the same
+                    // deferral the gated field rows make. The header is deliberately ungated: it is the one
+                    // card the screen cannot do without, and the server refuses to store a hide on it.
                     headerCard(lead: lead)
-                    lifecycleSection(lead: lead)
-                    actionsBar(lead: lead)
+                    if fieldOverrides.showSection("lead_detail.lifecycle") { lifecycleSection(lead: lead) }
+                    if fieldOverrides.showSection("lead_detail.actions") { actionsBar(lead: lead) }
                     // The lead's own requirement (Spark & Ray), shown above the
-                    // products basket so it is visible on any lead type.
-                    requirementCard(lead: lead)
-                    // Products the rep captured on the lead form — read-only
-                    // mirror of the multi-row picker so the basket is
-                    // visible without entering edit mode.
-                    LeadProductsCard(lead: lead)
-                    if !vm.contacts.isEmpty { contactsCard() }
-                    if SparkJourney.isActive && !vm.people.isEmpty { peopleCard() }
+                    // products basket so it is visible on any lead type. Both are the
+                    // "product of interest" surface, so one switch covers them.
+                    if fieldOverrides.showSection("lead_detail.products") {
+                        requirementCard(lead: lead)
+                        // Products the rep captured on the lead form — read-only
+                        // mirror of the multi-row picker so the basket is
+                        // visible without entering edit mode.
+                        LeadProductsCard(lead: lead)
+                    }
+                    if !vm.contacts.isEmpty && fieldOverrides.showSection("lead_detail.contacts") { contactsCard() }
+                    if SparkJourney.isActive && !vm.people.isEmpty && fieldOverrides.showSection("lead_detail.people") { peopleCard() }
                     CustomFieldsDetailCard(entity: "lead", customFields: lead.customFields)
-                    nbaContainer
+                    if fieldOverrides.showSection("lead_detail.next_best_action") { nbaContainer }
                     // Lead-score breakdown + Boost-score suggestions are
                     // hidden for Consumer Champion FEs (manager-tier
                     // surfaces) AND for the entire Tata Tiscon tenant —
                     // their flow doesn't use the AI score-boost loop.
-                    if !ClientFeatures.isConsumerChampion && !ClientFeatures.isTataTiscon {
+                    if !ClientFeatures.isConsumerChampion && !ClientFeatures.isTataTiscon
+                        && fieldOverrides.showSection("lead_detail.score") {
                         LeadScoreBoostCard(
                             lead: lead,
                             isTata: ClientFeatures.isTataTiscon,
@@ -197,15 +206,17 @@ struct LeadDetailView: View {
                             onQualify: { Task { await vm.qualify() } }
                         )
                     }
-                    alternateNumbersCard(lead: lead)
-                    if lead.isB2c == true { b2cProfileCard(lead: lead) }
-                    addressCard(lead: lead)
-                    if lead.latitude != nil || lead.longitude != nil { locationCard(lead: lead) }
-                    if !ClientFeatures.isConsumerChampion, let score = vm.score { scoreCard(score: score) }
+                    if fieldOverrides.showSection("lead_detail.alternate_numbers") { alternateNumbersCard(lead: lead) }
+                    if lead.isB2c == true && fieldOverrides.showSection("lead_detail.b2c_profile") { b2cProfileCard(lead: lead) }
+                    if fieldOverrides.showSection("lead_detail.address") { addressCard(lead: lead) }
+                    if (lead.latitude != nil || lead.longitude != nil)
+                        && fieldOverrides.showSection("lead_detail.location") { locationCard(lead: lead) }
+                    if !ClientFeatures.isConsumerChampion, fieldOverrides.showSection("lead_detail.score"),
+                       let score = vm.score { scoreCard(score: score) }
                     if SparkJourney.isActive {
                         // Connected-B2B: every deal of the lead (one per requirement), even when there are none yet.
-                        sparkDealsCard
-                    } else if !vm.relatedDeals.isEmpty {
+                        if fieldOverrides.showSection("lead_detail.spark_deals") { sparkDealsCard }
+                    } else if !vm.relatedDeals.isEmpty && fieldOverrides.showSection("lead_detail.related_deals") {
                         relatedDealsCard
                     }
                     // Connected-B2B (Spark & Ray): what was spent on this lead — expense claims linked to it.
@@ -215,12 +226,12 @@ struct LeadDetailView: View {
                                  primaryOwnerId: lead.ownerId, primaryOwnerName: lead.ownerName,
                                  fieldOverrides: fieldOverrides)
                     // Spark & Ray: the lead's sample-invoice numbers (custom_fields.sample_invoices).
-                    if SparkJourney.isActive { sampleInvoicesCard }
-                    recentUpdatesSection
-                    recordCard(lead: lead)
-                    activitiesSection
+                    if SparkJourney.isActive && fieldOverrides.showSection("lead_detail.sample_invoices") { sampleInvoicesCard }
+                    if fieldOverrides.showSection("lead_detail.recent_updates") { recentUpdatesSection }
+                    if fieldOverrides.showSection("lead_detail.record") { recordCard(lead: lead) }
+                    if fieldOverrides.showSection("lead_detail.activities") { activitiesSection }
                     UpsellsSectionView(leadId: lead.id)
-                    conversationsSection
+                    if fieldOverrides.showSection("lead_detail.conversations") { conversationsSection }
                 } else if vm.isLoading {
                     ProgressView().tint(Brand.red).padding(.top, 40).frame(maxWidth: .infinity)
                 } else {
@@ -848,7 +859,7 @@ struct LeadDetailView: View {
     // MARK: - Converted-To card
 
     private var convertedToCard: some View {
-        Card(title: "CONVERTED TO") {
+        Card(title: fieldOverrides.sectionLabel("lead_detail.converted_to", "CONVERTED TO")) {
             FlexibleHStack(spacing: 8) {
                 // Each chip used to be a static label — tapping it did
                 // nothing. Now each one wraps a NavigationLink so reps
@@ -1084,7 +1095,7 @@ struct LeadDetailView: View {
         let anyRow = showDOB || showGender || showChannel || showMarketing || showWhatsapp
         return Group {
             if anyRow {
-                Card(title: "CUSTOMER PROFILE") {
+                Card(title: fieldOverrides.sectionLabel("lead_detail.b2c_profile", "CUSTOMER PROFILE")) {
                     VStack(alignment: .leading, spacing: 6) {
                         if showDOB, let dob = lead.dateOfBirth { profileRow(fieldOverrides.labelFor("date_of_birth", defaultLabel: "Date of Birth", isB2C: true), value: dob) }
                         if showGender, let g = lead.gender { profileRow(fieldOverrides.labelFor("gender", defaultLabel: "Gender", isB2C: true), value: g.replacingOccurrences(of: "_", with: " ").capitalized) }
@@ -1157,7 +1168,7 @@ struct LeadDetailView: View {
     /// The customer people linked to this lead (crm_lead_contacts), primary (nodal) first. Each non-primary
     /// person gets a "Make primary" action so the nodal point can move as the deal progresses.
     private func peopleCard() -> some View {
-        Card(title: "PEOPLE ON THIS LEAD") {
+        Card(title: fieldOverrides.sectionLabel("lead_detail.people", "PEOPLE ON THIS LEAD")) {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(Array(vm.people.enumerated()), id: \.element.id) { idx, p in
                     if idx > 0 { Divider() }
@@ -1207,7 +1218,7 @@ struct LeadDetailView: View {
         let anyRow = showL1 || showL2 || showCity || showState || showPostal || showCountry
         return Group {
             if anyRow {
-                Card(title: "ADDRESS") {
+                Card(title: fieldOverrides.sectionLabel("lead_detail.address", "ADDRESS")) {
                     VStack(alignment: .leading, spacing: 6) {
                         if showL1 { profileRow(fieldOverrides.labelFor("address_line1", defaultLabel: "Address line 1", isB2C: b2c), value: lead.addressLine1 ?? "") }
                         if showL2 { profileRow(fieldOverrides.labelFor("address_line2", defaultLabel: "Address line 2", isB2C: b2c), value: lead.addressLine2 ?? "") }
@@ -1224,7 +1235,7 @@ struct LeadDetailView: View {
     // MARK: - Location (geo coordinates)
 
     private func locationCard(lead: Lead) -> some View {
-        Card(title: "LOCATION") {
+        Card(title: fieldOverrides.sectionLabel("lead_detail.location", "LOCATION")) {
             VStack(alignment: .leading, spacing: 6) {
                 if let lat = lead.latitude { profileRow("Latitude", value: String(format: "%.6f", lat)) }
                 if let lon = lead.longitude { profileRow("Longitude", value: String(format: "%.6f", lon)) }
@@ -1278,7 +1289,7 @@ struct LeadDetailView: View {
     /// contract does not apply (no `isHidden` gate); the whole card is gated once
     /// on `SparkJourney.isActive` at its render site.
     private var sampleInvoicesCard: some View {
-        Card(title: "SAMPLE INVOICES") {
+        Card(title: fieldOverrides.sectionLabel("lead_detail.sample_invoices", "SAMPLE INVOICES")) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     TextField("Add an invoice number…", text: $newSampleInvoice)
@@ -1343,7 +1354,7 @@ struct LeadDetailView: View {
     // MARK: - Recent Updates (web parity: append-only notes timeline)
 
     private var recentUpdatesSection: some View {
-        Card(title: "RECENT UPDATES") {
+        Card(title: fieldOverrides.sectionLabel("lead_detail.recent_updates", "RECENT UPDATES")) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     if voiceRecognizer.isListening {
@@ -1687,7 +1698,7 @@ struct LeadDetailView: View {
     }
 
     private func recordCard(lead: Lead) -> some View {
-        Card(title: "RECORD") {
+        Card(title: fieldOverrides.sectionLabel("lead_detail.record", "RECORD")) {
             VStack(alignment: .leading, spacing: 6) {
                 // Consumer Champions own everything they create — the
                 // Owner row is redundant for them.
@@ -1720,7 +1731,7 @@ struct LeadDetailView: View {
     // MARK: - Score (red)
 
     private func scoreCard(score: LeadScore) -> some View {
-        Card(title: "AI SCORE") {
+        Card(title: fieldOverrides.sectionLabel("lead_detail.score", "AI SCORE")) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("\(Int(score.score))").font(.system(size: 36, weight: .black)).foregroundColor(Brand.red)
@@ -1749,7 +1760,7 @@ struct LeadDetailView: View {
     // MARK: - Related deals
 
     private var relatedDealsCard: some View {
-        Card(title: "DEALS (\(vm.relatedDeals.count))") {
+        Card(title: "\(fieldOverrides.sectionLabel("lead_detail.related_deals", "DEALS")) (\(vm.relatedDeals.count))") {
             VStack(alignment: .leading, spacing: 8) {
                 dealsRollupLine
                 ForEach(vm.relatedDeals) { d in
@@ -1780,7 +1791,7 @@ struct LeadDetailView: View {
     /// ₹ordered ordered", then each deal with its stage, quoted and ordered amounts and brand chips, and a
     /// "New deal" action. Empty state: "No deals yet. Add one for each requirement.".
     private var sparkDealsCard: some View {
-        Card(title: "DEALS (\(vm.relatedDeals.count))") {
+        Card(title: "\(fieldOverrides.sectionLabel("lead_detail.spark_deals", "DEALS")) (\(vm.relatedDeals.count))") {
             VStack(alignment: .leading, spacing: 8) {
                 if let header = LeadDealsSummary.headerText(vm.relatedDeals) {
                     Text(header)

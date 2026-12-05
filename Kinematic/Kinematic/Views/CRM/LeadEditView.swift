@@ -175,7 +175,7 @@ struct LeadEditView: View {
                         // can't type/paste spaces. Mirrors LeadCreateView.
                         TextField(fieldOverrides.labelFor("phone", defaultLabel: "Phone", isB2C: isB2C), text: Binding(
                             get: { phone },
-                            set: { raw in phone = String(raw.filter { $0.isNumber }.prefix(10)) }
+                            set: { raw in phone = normalizeIndianMobileInput(raw) }
                         ))
                         .keyboardType(.phonePad)
                         .textContentType(.telephoneNumber)

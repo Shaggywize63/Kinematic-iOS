@@ -199,7 +199,7 @@ struct LeadCreateView: View {
             // Match the phone field's input rule (digits only, max 10) so a
             // seeded number lines up with what the rep would have typed.
             if let raw = p.phone {
-                let digits = String(raw.filter { $0.isNumber }.prefix(10))
+                let digits = normalizeIndianMobileInput(raw)
                 if !digits.isEmpty { _phone = State(initialValue: digits) }
             }
         }
@@ -1357,11 +1357,11 @@ struct LeadCreateView: View {
         if let v = clean(e.lastName) { lastName = v }
         if let v = clean(e.email) { email = v.lowercased() }
         if let raw = e.phone {
-            let d = String(raw.filter { $0.isNumber }.prefix(10))
+            let d = normalizeIndianMobileInput(raw)
             if !d.isEmpty { phone = d }
         }
         if let alts = e.alternateMobiles {
-            let cleaned = alts.map { String($0.filter { $0.isNumber }.prefix(10)) }.filter { $0.count == 10 }
+            let cleaned = alts.map { normalizeIndianMobileInput($0) }.filter { $0.count == 10 }
             if !cleaned.isEmpty { alternateMobiles = cleaned }
         }
         if let v = clean(e.company) { company = v }
@@ -1415,8 +1415,7 @@ struct LeadCreateView: View {
             get: { text.wrappedValue },
             set: { raw in
                 if isPhone {
-                    let digits = raw.filter { $0.isNumber }
-                    text.wrappedValue = String(digits.prefix(10))
+                    text.wrappedValue = normalizeIndianMobileInput(raw)
                 } else {
                     text.wrappedValue = raw
                 }
