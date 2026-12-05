@@ -120,6 +120,34 @@ struct ActivityComposeView: View {
     /// People for the single "Assigned to" picker (non-Spark edit by an admin / manager).
     @State private var assignableUsers: [AssignableUser] = []
 
+    // MARK: - Smart Fill (voice + pasted text) — creating only
+    //
+    // Mirrors LeadCreateView's inline "Fill with voice" push-to-talk: press and
+    // HOLD the mic to record, RELEASE to submit — on release we stop,
+    // transcribe, call extract-activity and apply(_:) the result onto this
+    // form. A second, collapsed "paste a note" box offers the same extraction
+    // for a rep who'd rather type. Both are creating-only (editsExisting hides
+    // them — editing an existing activity has nothing to "fill").
+    @StateObject private var voice = KiniVoiceRecognizer()
+    @State private var voicePhase: SmartFillPhase = .idle
+    @State private var voiceTranscript = ""
+    @State private var isHoldingMic = false
+    @State private var voiceWillCancel = false
+    @State private var showPasteBox = false
+    @State private var pasteText = ""
+    @State private var pasteSubmitting = false
+    /// True once a draft has been applied via voice or paste — shown as a small
+    /// "Filled in — review and save" / "didn't respond" note under the box, same
+    /// wording as the dashboard's Smart Fill.
+    @State private var smartFillNote: String?
+
+    /// State machine for Smart Fill (shared by the mic hold and the paste box).
+    private enum SmartFillPhase: Equatable {
+        case idle, listening, processing, success, error(String)
+    }
+
+    private let voiceBrandRed = Color(red: 0xE0/255, green: 0x1E/255, blue: 0x2C/255)
+
     init(
         initialType: String = "meeting",
         initialSubject: String = "",
@@ -557,9 +585,261 @@ struct ActivityComposeView: View {
         }
     }
 
+    // MARK: - Smart Fill (voice + pasted text)
+
+    /// Only offered when creating: editing an existing activity has nothing
+    /// to "fill" from a fresh transcript.
+    private var showsSmartFill: Bool { !editsExisting }
+
+    private var micHintText: String {
+        switch voicePhase {
+        case .listening:  return "Listening… release to fill"
+        case .processing: return "Reading…"
+        case .success:    return "Filled from your voice"
+        case .error:      return "Hold to try again"
+        case .idle:       return "Hold to speak · release to fill"
+        }
+    }
+
+    private var isVoiceActive: Bool {
+        if case .listening = voicePhase { return true }
+        return false
+    }
+
+    private var micHoldGesture: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                if !isHoldingMic {
+                    isHoldingMic = true
+                    beginVoiceHold()
+                }
+                let dx = value.translation.width
+                let dy = value.translation.height
+                voiceWillCancel = (dx * dx + dy * dy) > 140 * 140
+            }
+            .onEnded { _ in
+                guard isHoldingMic else { return }
+                isHoldingMic = false
+                let cancelled = voiceWillCancel
+                voiceWillCancel = false
+                endVoiceHold(cancelled: cancelled)
+            }
+    }
+
+    private func beginVoiceHold() {
+        if case .processing = voicePhase { return }
+        voiceTranscript = ""
+        smartFillNote = nil
+        withAnimation(.easeOut(duration: 0.2)) { voicePhase = .listening }
+        voice.start { text in voiceTranscript = text }
+    }
+
+    private func endVoiceHold(cancelled: Bool) {
+        guard case .listening = voicePhase else { return }
+        voice.stop()
+        let t = voiceTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+        if cancelled || t.count < 2 {
+            withAnimation(.easeOut(duration: 0.2)) { voicePhase = .idle }
+            voiceTranscript = ""
+            return
+        }
+        withAnimation(.easeOut(duration: 0.2)) { voicePhase = .processing }
+        Task { @MainActor in await runExtraction(transcript: t) }
+    }
+
+    /// Shared by the mic hold and the paste box: call extract-activity and
+    /// apply the result, then show the same brief success / heuristic note.
+    private func runExtraction(transcript: String) async {
+        do {
+            let e = try await CRMService.shared.extractActivity(transcript: transcript)
+            applyExtracted(e)
+            smartFillNote = (e.source == "heuristic")
+                ? "Filled in from keywords (KINI's AI didn't respond) — double-check before saving."
+                : "Filled in — review and save."
+            withAnimation(.easeOut(duration: 0.2)) { voicePhase = .success }
+            try? await Task.sleep(nanoseconds: 1_300_000_000)
+            if case .success = voicePhase {
+                withAnimation(.easeOut(duration: 0.25)) { voicePhase = .idle }
+            }
+        } catch {
+            withAnimation(.easeOut(duration: 0.2)) { voicePhase = .error(voiceFriendly(error)) }
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if case .error = voicePhase {
+                withAnimation(.easeOut(duration: 0.25)) { voicePhase = .idle }
+            }
+        }
+    }
+
+    private func voiceFriendly(_ error: Error) -> String {
+        let s = String(describing: error).lowercased()
+        if s.contains("usage limit") || s.contains("monthly") {
+            return "KINI has hit its monthly AI limit. Try again after it resets, or type the details in."
+        }
+        return "Couldn't read that — please try again, or type the details in."
+    }
+
+    private var voiceHeadline: String {
+        switch voicePhase {
+        case .listening:  return "LISTENING…"
+        case .processing: return "READING…"
+        case .success:    return "FILLED FROM VOICE"
+        case .error:      return "COULDN'T READ THAT"
+        case .idle:       return ""
+        }
+    }
+
+    private var voiceHeadlineColor: Color {
+        if case .success = voicePhase { return Brand.success }
+        return voiceBrandRed
+    }
+
+    /// Inline listening / processing panel, layered over the form — same
+    /// pattern as LeadCreateView's `voiceOverlay`. Non-interactive so the
+    /// mic's own DragGesture keeps receiving the release event underneath.
+    @ViewBuilder
+    private var voiceOverlay: some View {
+        if voicePhase != .idle {
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                VStack(spacing: 16) {
+                    VoiceInputOrb(level: voice.level, active: isVoiceActive)
+                        .frame(width: 200, height: 200)
+                    Text(voiceHeadline)
+                        .font(.system(size: 13, weight: .heavy))
+                        .tracking(1.5)
+                        .foregroundColor(voiceHeadlineColor)
+                    if isVoiceActive {
+                        Text(voiceTranscript.isEmpty
+                             ? "Describe what happened — who, what, and when"
+                             : voiceTranscript)
+                            .font(.system(size: 16, weight: voiceTranscript.isEmpty ? .regular : .semibold))
+                            .foregroundColor(voiceTranscript.isEmpty ? .secondary : .primary)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(5)
+                            .padding(.horizontal, 28)
+                    }
+                    switch voicePhase {
+                    case .processing:
+                        ProgressView().tint(voiceBrandRed)
+                    case .success:
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 30))
+                            .foregroundColor(Brand.success)
+                    case .error(let msg):
+                        Text(msg)
+                            .font(.footnote)
+                            .foregroundColor(voiceBrandRed)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 30)
+                    default:
+                        if let perr = voice.permissionError {
+                            Text(perr)
+                                .font(.footnote)
+                                .foregroundColor(.secondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 30)
+                        }
+                    }
+                }
+                .padding(.vertical, 24)
+            }
+            .allowsHitTesting(false)
+            .transition(.opacity)
+        }
+    }
+
+    /// Collapsed "paste a note" box — the typed-text sibling of voice capture,
+    /// for a rep who'd rather type than hold the mic. Mirrors the dashboard's
+    /// `ActivityTextSmartFill`.
+    @ViewBuilder
+    private var pasteSmartFillSection: some View {
+        Section {
+            if showPasteBox {
+                TextField("e.g. \"called Ravi, interested, wants a quote by Friday\"", text: $pasteText, axis: .vertical)
+                    .lineLimit(3...6)
+                HStack {
+                    Button("Cancel") {
+                        showPasteBox = false
+                        pasteText = ""
+                    }
+                    Spacer()
+                    Button {
+                        let t = pasteText.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !t.isEmpty, !pasteSubmitting else { return }
+                        pasteSubmitting = true
+                        Task { @MainActor in
+                            await runExtraction(transcript: t)
+                            pasteSubmitting = false
+                            showPasteBox = false
+                            pasteText = ""
+                        }
+                    } label: {
+                        if pasteSubmitting { ProgressView() } else { Text("Fill in") }
+                    }
+                    .disabled(pasteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || pasteSubmitting)
+                }
+            } else {
+                Button("Or paste a note to fill this in") { showPasteBox = true }
+            }
+            if let note = smartFillNote, !showPasteBox {
+                Text(note).font(.footnote).foregroundColor(.secondary)
+            }
+        }
+    }
+
+    /// Map extracted fields onto the form's @State via the pure
+    /// `ActivitySmartFill.patch` (unit-tested on its own). A completed
+    /// draft's outcome only applies when Spark's Outcome field is in play.
+    private func applyExtracted(_ e: ExtractedActivity) {
+        let patch = ActivitySmartFill.patch(
+            for: e, validTypeSlugs: Set(typeChoices.map { $0.slug }), currentType: type
+        )
+        if let t = patch.type { type = t }
+        if let s = patch.subject { subject = s }
+        if let b = patch.body { desc = b }
+        if let due = patch.dueAt { when = due }
+        if showsSparkExtras, let outcome = patch.outcome { sparkExtras.outcome = outcome }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
+                if showsSmartFill {
+                    Section {
+                        HStack(spacing: 12) {
+                            ZStack {
+                                Circle()
+                                    .fill(LinearGradient(colors: [Color(red: 1, green: 0.30, blue: 0.30), voiceBrandRed],
+                                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                                    .frame(width: 40, height: 40)
+                                    .scaleEffect(voicePhase == .listening ? 1.14 : 1)
+                                    .shadow(color: voiceBrandRed.opacity(voicePhase == .listening ? 0.5 : 0),
+                                            radius: 10, y: 3)
+                                Image(systemName: "mic.fill")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundColor(.white)
+                            }
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Log by voice")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundColor(.primary)
+                                Text(micHintText)
+                                    .font(.system(size: 12))
+                                    .foregroundColor(voicePhase == .listening ? voiceBrandRed : .secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "sparkles").foregroundColor(voiceBrandRed)
+                        }
+                        .contentShape(Rectangle())
+                        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: voicePhase)
+                        .gesture(micHoldGesture)
+                        .accessibilityLabel("Log by voice")
+                        .accessibilityHint("Hold to speak, release to fill the form")
+                    } footer: {
+                        Text("Hold the mic and describe what happened — release and KINI fills the form.")
+                    }
+                    pasteSmartFillSection
+                }
                 Section("Type") {
                     if ClientFeatures.isTataTiscon {
                         // Type is fixed to Site Visit for steel-dealer tenants —
@@ -719,6 +999,8 @@ struct ActivityComposeView: View {
                 guard let img = newImage else { return }
                 Task { await upload(image: img) }
             }
+            .overlay { voiceOverlay }
+            .onDisappear { voice.stop() }
         }
     }
 

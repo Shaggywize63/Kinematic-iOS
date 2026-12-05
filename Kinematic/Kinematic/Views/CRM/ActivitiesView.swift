@@ -48,8 +48,13 @@ struct ActivitiesView: View {
         _vm = StateObject(wrappedValue: ActivitiesViewModel(initialFilter: initialFilter))
     }
 
+    /// Bumped after a completion anywhere on this screen, so `SuggestedNextCard`
+    /// drops a just-closed activity instead of waiting for its own next mount.
+    @State private var suggestionRefresh = 0
+
     var body: some View {
         VStack(spacing: 0) {
+            SuggestedNextCard(refreshToken: suggestionRefresh, onSelect: { beginEditing($0) })
             // Layout picker — list (existing) ↔ calendar (mirrors the web
             // dashboard month grid I shipped earlier). Stays above the
             // type-filter chips so the layout choice persists across
@@ -179,7 +184,10 @@ struct ActivitiesView: View {
                 ActivityCalendar(
                     month: $calendarMonth,
                     activities: vm.filtered,
-                    onSetComplete: { act, done in await vm.setCompleted(act, completed: done) }
+                    onSetComplete: { act, done in
+                        await vm.setCompleted(act, completed: done)
+                        suggestionRefresh += 1
+                    }
                 )
                 .padding(.horizontal)
                 .padding(.top, 6)
@@ -309,7 +317,10 @@ struct ActivitiesView: View {
     private func activityRow(_ a: Activity) -> some View {
         ActivityTimelineItem(
             activity: a,
-            onSetComplete: { act, done in await vm.setCompleted(act, completed: done) }
+            onSetComplete: { act, done in
+                await vm.setCompleted(act, completed: done)
+                suggestionRefresh += 1
+            }
         )
             .contentShape(Rectangle())
             .onTapGesture { beginEditing(a) }
