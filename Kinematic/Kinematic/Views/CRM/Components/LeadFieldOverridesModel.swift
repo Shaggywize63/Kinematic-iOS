@@ -84,6 +84,87 @@ final class LeadFieldOverridesModel: ObservableObject {
     /// (and default labels) the admin had hidden.
     @Published private(set) var didLoad: Bool = false
 
+    // MARK: - Section overrides (whole cards)
+
+    /// One card's setting: switched off, or renamed, for this client.
+    ///
+    /// `field_overrides` decides which built-in FIELDS a form shows; this is the same idea one level up —
+    /// Next best action, Product of interest, Score, Related deals and the rest, configured by the operator in
+    /// Client Management → Pages & Sections and carried on the same `/api/v1/crm/settings` payload.
+    struct SectionOverride {
+        var hidden: Bool?
+        var label: String?
+        var order: Int?
+    }
+
+    /// `<surface>.<section>` → setting. Empty means every card shows, which is every client nobody has
+    /// configured yet.
+    @Published private(set) var sections: [String: SectionOverride] = [:]
+
+    /// Cards the screen cannot do without. The lead header may be RENAMED but never hidden: hiding it would
+    /// leave a detail screen with no indication of whose record it is. The server refuses to store a hide on
+    /// these too, so this covers a row written before that rule.
+    static let lockedSections: Set<String> = ["lead_detail.header"]
+
+    /// Every section key this build knows how to gate — the contract shared with the backend allowlist, the
+    /// web registry and the Android resolver. A key present in only some of them is a switch that silently
+    /// does nothing on the others, which is why `LeadSectionOverridesTests` pins this list.
+    static let leadDetailSectionKeys: [String] = [
+        "lead_detail.header", "lead_detail.lifecycle", "lead_detail.actions", "lead_detail.share",
+        "lead_detail.converted_to", "lead_detail.next_best_action", "lead_detail.score", "lead_detail.suggest",
+        "lead_detail.products", "lead_detail.related_deals", "lead_detail.spark_deals", "lead_detail.deals_rollup",
+        "lead_detail.sample_invoices", "lead_detail.b2c_profile", "lead_detail.contacts", "lead_detail.people",
+        "lead_detail.alternate_numbers", "lead_detail.address", "lead_detail.location", "lead_detail.record",
+        "lead_detail.recent_updates", "lead_detail.activities", "lead_detail.conversations",
+    ]
+
+    /// Should this card render?
+    ///
+    /// False until the settings are back — the same deferral the gated field rows make through `didLoad`. That
+    /// is the whole reason a view asks this and never reads `sections` itself: a card the admin switched off
+    /// would otherwise appear for one frame and then vanish.
+    ///
+    /// A locked section and an unknown key always show, so a stale or mistyped setting can never blank out
+    /// part of a screen.
+    func showSection(_ key: String) -> Bool {
+        guard didLoad else { return false }
+        if Self.lockedSections.contains(key) { return true }
+        return sections[key]?.hidden != true
+    }
+
+    /// The client's own name for a card, else the built-in one passed in.
+    func sectionLabel(_ key: String, _ defaultLabel: String) -> String {
+        if let l = sections[key]?.label, !l.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return l.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return defaultLabel
+    }
+
+    /// Walk `section_overrides` explicitly rather than casting it wholesale: one entry of an unexpected shape
+    /// must skip itself, not empty the map.
+    static func parseSectionOverrides(_ raw: [String: AnyJSON]) -> [String: SectionOverride] {
+        var out: [String: SectionOverride] = [:]
+        for (key, val) in raw {
+            guard case let .object(props) = val else { continue }
+            var hidden: Bool?
+            var label: String?
+            var order: Int?
+            if case let .bool(b)? = props["hidden"] { hidden = b }
+            if case let .string(s)? = props["label"],
+               !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { label = s }
+            // JSON numbers decode as .number(Double); the stored value is an integer.
+            if case let .number(n)? = props["order"] { order = Int(n) }
+            out[key] = SectionOverride(hidden: hidden, label: label, order: order)
+        }
+        return out
+    }
+
+    /// Test seam: seed the section map without touching the network, mirroring what `load()` does.
+    func ingestSections(_ raw: [String: SectionOverride]) {
+        sections = raw
+        didLoad = true
+    }
+
     struct FieldOverride {
         let label: String?
         let required: Bool?
@@ -122,6 +203,7 @@ final class LeadFieldOverridesModel: ObservableObject {
         // Start from scratch: nothing from an earlier load (or an earlier user of this object) may linger. `didLoad`
         // goes back to false with it, so a non-admin's owner controls wait for this load like they wait for the first.
         leadForm = LeadFormConfig()
+        sections = [:]
         didLoad = false
         // Who is asking, fixed BEFORE the request: the answer belongs to this user and client, even if the session
         // changes while it is in flight.
@@ -154,6 +236,13 @@ final class LeadFieldOverridesModel: ObservableObject {
         // stays empty (→ hardcoded fallback) when the key is absent/empty.
         if case let .array(statusArr)? = cfg["lead_statuses"] {
             leadStatuses = Self.parseStatusOptions(statusArr)
+        }
+        // Per-client SECTION overrides — whole CARDS on a detail screen, not fields inside one. Parsed HERE,
+        // above the `field_overrides` guard, and not below it: that guard RETURNS when a client has no field
+        // overrides, and a client can perfectly well have sections configured and no fields. Parsed after it,
+        // their section settings would be silently dropped.
+        if case let .object(so)? = cfg["section_overrides"] {
+            sections = Self.parseSectionOverrides(so)
         }
         guard case let .object(fo)? = cfg["field_overrides"] else { return }
         var out: [String: FieldOverride] = [:]
