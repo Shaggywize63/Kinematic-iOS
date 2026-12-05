@@ -80,6 +80,11 @@ struct LoginView: View {
     // any cold-start deep link (kinematic://reset-password?...) handled
     // by KinematicApp can also flip this sheet open.
     @State private var showForgotPassword = false
+    /// True while either credential field has focus, i.e. the keyboard is up. Drives the collapsed
+    /// spacer and the scroll-to-button below.
+    @State private var editing = false
+    /// Scroll anchor on the Sign in button, so focusing a field brings the button into view.
+    fileprivate static let submitAnchor = "login-submit"
 
     var body: some View {
         let theme = LoginTheme(isDark: colorScheme == .dark)
@@ -90,6 +95,7 @@ struct LoginView: View {
         // and footer below are NOT rebuilt on every character, which is what
         // made typing feel laggy.
         ZStack {
+          ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
 
@@ -123,7 +129,10 @@ struct LoginView: View {
                         .foregroundColor(theme.textDim)
                         .padding(.bottom, 48)
 
-                    CredentialsForm(theme: theme, onSuccess: onSuccess)
+                    // `onEditingChanged` fires only when focus moves between the fields, never per
+                    // keystroke, so keeping the form a separate view still means typing does not rebuild
+                    // this header and footer.
+                    CredentialsForm(theme: theme, onSuccess: onSuccess) { editing = $0 }
 
                     // Forgot-password kicks off the self-service flow —
                     // opens ForgotPasswordSheet which collects the email,
@@ -144,7 +153,9 @@ struct LoginView: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.top, 20)
 
-                    Spacer().frame(height: 80)
+                    // 80pt of air reads nicely at rest, but with the keyboard up it buries the Sign in
+                    // button under the footer. Collapse it while a field is focused.
+                    Spacer().frame(height: editing ? 12 : 80)
 
                     VStack(spacing: 8) {
                         Text("KINEMATIC v1.0")
@@ -163,7 +174,22 @@ struct LoginView: View {
             .frame(maxWidth: 480)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 24)
-            .ignoresSafeArea(.keyboard)
+            // NO `.ignoresSafeArea(.keyboard)` here. That was the bug: it told SwiftUI not to inset the
+            // scroll view for the keyboard, so the Sign in button stayed underneath it with no way to
+            // reach it. Letting the safe area shrink is what makes the button scrollable into view.
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: editing) { _, nowEditing in
+                guard nowEditing else { return }
+                // One hop after the keyboard's inset lands, or the scroll is computed against the old
+                // height and stops short of the button.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    withAnimation(.easeOut(duration: 0.25)) {
+                        proxy.scrollTo(Self.submitAnchor, anchor: .bottom)
+                    }
+                }
+            }
+          }
         }
         .sheet(isPresented: $showForgotPassword) {
             ForgotPasswordView()
@@ -177,6 +203,11 @@ struct LoginView: View {
 private struct CredentialsForm: View {
     let theme: LoginTheme
     let onSuccess: () -> Void
+    /// Called when focus enters or leaves the fields — the parent uses it to make room for the keyboard.
+    let onEditingChanged: (Bool) -> Void
+
+    private enum Field { case email, password }
+    @FocusState private var focus: Field?
 
     @State private var email = ""
     @State private var password = ""
@@ -208,6 +239,9 @@ private struct CredentialsForm: View {
                 .autocorrectionDisabled()
                 .keyboardType(.emailAddress)
                 .textContentType(.username)
+                .focused($focus, equals: .email)
+                .submitLabel(.next)
+                .onSubmit { focus = .password }
             }
             .brandFieldChrome()
             .padding(.bottom, 24)
@@ -232,6 +266,9 @@ private struct CredentialsForm: View {
                     .font(Brand.Body.medium(15))
                     .textFieldStyle(.plain)
                     .textContentType(.password)
+                    .focused($focus, equals: .password)
+                    .submitLabel(.go)
+                    .onSubmit(submitIfReady)
                 } else {
                     SecureField(
                         "",
@@ -242,6 +279,9 @@ private struct CredentialsForm: View {
                     .font(Brand.Body.medium(15))
                     .textFieldStyle(.plain)
                     .textContentType(.password)
+                    .focused($focus, equals: .password)
+                    .submitLabel(.go)
+                    .onSubmit(submitIfReady)
                 }
                 Button(action: { showPassword.toggle() }) {
                     Image(systemName: showPassword ? "eye.slash" : "eye")
@@ -284,7 +324,17 @@ private struct CredentialsForm: View {
             .disabled(isLoading || email.isEmpty || password.isEmpty)
             .opacity((isLoading || email.isEmpty || password.isEmpty) ? 0.7 : 1.0)
             .padding(.top, 28)
+            .id(LoginView.submitAnchor)
         }
+        .onChange(of: focus) { _, now in onEditingChanged(now != nil) }
+    }
+
+    /// Return on the password field signs in — but only when the button itself would be enabled, so a
+    /// half-filled form does not fire a request that is bound to fail.
+    private func submitIfReady() {
+        guard !isLoading, !email.isEmpty, !password.isEmpty else { return }
+        focus = nil
+        performLogin()
     }
 
     private func performLogin() {

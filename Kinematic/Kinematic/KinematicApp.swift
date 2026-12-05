@@ -520,6 +520,11 @@ class KiniAppState: ObservableObject {
         self.showSideMenu = false
         self.activeSecondaryRoute = nil
         stopTrackingTimer()
+        // Signing out ends every reason to read this person's position. The ping
+        // timer was already stopped here; the location updates themselves were not,
+        // so the arrow stayed on over the sign-in screen for whoever picked the
+        // phone up next.
+        LocationTrackingService.shared.stopAllTracking()
     }
     
     // --- LIVE TRACKING ENGINE ---
@@ -2296,17 +2301,103 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
         }
     }
     
-    func startTracking() {
+    // MARK: - Why continuous tracking is on
+    //
+    // The blue location arrow in the Dynamic Island is iOS telling the rep that
+    // their position is being read. During a shift that is correct and required;
+    // at every other moment it is wrong — and it was on permanently. Five call
+    // sites started continuous updates and only the check-out button ever
+    // stopped them, so opening the Attendance tab while checked out, cancelling
+    // the selfie camera, or signing out each left updates running for the life of
+    // the process, background included (`allowsBackgroundLocationUpdates`).
+    //
+    // So the decision no longer sits at the call sites, where it kept being
+    // forgotten. Each one takes a named HOLD and gives it back; iOS is asked for
+    // updates exactly while at least one hold is out:
+    //
+    //   .shift — the rep is checked in. Taken when a punch is accepted or a Home
+    //            refresh says they are on shift; released on check-out, on a
+    //            refresh that says the shift is over, and on sign-out.
+    //   .punch — a punch is in flight and needs a fix. Released when the punch
+    //            concludes, and it also EXPIRES ON ITS OWN, so an abandoned
+    //            camera cannot leave the arrow on.
+    private var holds: Set<TrackingHold> = []
+    private var punchHoldExpiry: Timer?
+    /// Whether iOS is currently being asked for continuous updates — i.e. whether
+    /// the rep is seeing the arrow because of us.
+    private(set) var isTracking = false
+
+    /// A `.punch` hold is a request for a fix, not a session, so it is bounded:
+    /// long enough for a cold GPS lock on a poor signal, short enough that a
+    /// punch the rep walked away from is not a leak.
+    private static let punchHoldSeconds: TimeInterval = 90
+
+    func startTracking(for hold: TrackingHold = .shift) {
         // Tata Tiscon reps reported battery drain — continuous tracking
         // is disabled for that tenant. The one-shot OneShotLocationProvider
         // used by lead-create / activity capture is unaffected.
         if ClientFeatures.isTataTiscon {
+            // Unchanged for this tenant: no hold is ever granted, and updates are
+            // stopped outright rather than through applyHolds(), so the refusal
+            // cannot depend on what the hold bookkeeping currently believes.
+            holds.removeAll()
+            punchHoldExpiry?.invalidate(); punchHoldExpiry = nil
+            isTracking = false
             locationManager.stopUpdatingLocation()
             return
         }
-        locationManager.startUpdatingLocation()
+        holds.insert(hold)
+        if hold == .punch { armPunchHoldExpiry() }
+        applyHolds()
     }
-    func stopTracking() { locationManager.stopUpdatingLocation() }
+
+    func stopTracking(for hold: TrackingHold = .shift) {
+        holds.remove(hold)
+        if hold == .punch { punchHoldExpiry?.invalidate(); punchHoldExpiry = nil }
+        applyHolds()
+    }
+
+    /// Every hold at once — for sign-out, which ends the session rather than one
+    /// reason for it. Without this the arrow stayed on past the sign-in screen.
+    func stopAllTracking() {
+        holds.removeAll()
+        punchHoldExpiry?.invalidate(); punchHoldExpiry = nil
+        applyHolds()
+    }
+
+    private func applyHolds() {
+        if holds.isEmpty {
+            guard isTracking else { return }
+            isTracking = false
+            locationManager.stopUpdatingLocation()
+            print("📍 [LocationTrackingService] no holds — stopped reading location")
+        } else {
+            // Re-asserted on every request rather than only on the transition: iOS
+            // can drop updates on its own (authorization revoked and restored), and
+            // the periodic refresh re-asserting the shift hold is what recovers a
+            // live shift's trail. `startUpdatingLocation()` is safe to repeat.
+            isTracking = true
+            locationManager.startUpdatingLocation()
+        }
+    }
+
+    private func armPunchHoldExpiry() {
+        punchHoldExpiry?.invalidate()
+        punchHoldExpiry = nil
+        // Added to the MAIN run loop explicitly rather than via
+        // `Timer.scheduledTimer`, which attaches to the *calling* thread's run
+        // loop: a punch hold taken off the main thread would then get a timer that
+        // never fires, and a watchdog that silently never fires is the bug this
+        // whole change is about. `.common` so a scroll or drag cannot delay it.
+        let timer = Timer(timeInterval: Self.punchHoldSeconds, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            self.punchHoldExpiry = nil
+            print("📍 [LocationTrackingService] punch hold expired — the punch never concluded")
+            self.stopTracking(for: .punch)
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        punchHoldExpiry = timer
+    }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         self.lastLocation = locations.last
