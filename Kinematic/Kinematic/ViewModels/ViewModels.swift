@@ -214,13 +214,21 @@ class AttendanceViewModel: ObservableObject {
         } else {
             isLoading = true // Show progress while waiting
             message = "Waiting for high-precision GPS..."
-            LocationTrackingService.shared.startTracking()
-            
+            // One fix, not a session: this used to start continuous updates that
+            // nothing ever stopped, so a single punch left the location arrow on
+            // permanently. The hold is released the moment the fix lands.
+            LocationTrackingService.shared.startTracking(for: .punch)
+
             // Listen for first valid location update to resume flow
             LocationTrackingService.shared.$lastLocation
                 .compactMap { $0 }
                 .first()
                 .sink { [weak self] loc in
+                    // The hold is NOT released here: the punch this fix was for runs
+                    // next, and toggleAttendance gives it back on every exit. Releasing
+                    // it here would stop and restart updates mid-punch. A fix that
+                    // arrives after the punch was abandoned is covered by the hold's
+                    // own expiry.
                     guard let self = self, self.autoSubmitScheduled else { return }
                     self.autoSubmitScheduled = false
                     Task { await self.toggleAttendance(loc: loc) }
@@ -287,7 +295,11 @@ class AttendanceViewModel: ObservableObject {
         Task {
             try? await Task.sleep(nanoseconds: 50_000_000) // 50ms
             await MainActor.run {
-                LocationTrackingService.shared.startTracking()
+                // Warm GPS for the punch the rep is about to make. A punch hold, not
+                // a shift one: a rep who opens the camera and backs out has not
+                // started a shift, and this hold expires by itself if the flow is
+                // abandoned, so the location arrow cannot be left on by a cancel.
+                LocationTrackingService.shared.startTracking(for: .punch)
             }
         }
     }
@@ -338,9 +350,17 @@ class AttendanceViewModel: ObservableObject {
             KiniAppState.shared.today = serverToday
             self.today = serverToday
             
-            // Android Parity: Resume tracking if checked in
-            if let status = serverToday?.status, status == "present" || status == "checked_in" {
-                LocationTrackingService.shared.startTracking()
+            // Android Parity: Resume tracking if checked in — and, just as important,
+            // LET IT GO once the shift is over. Without the release, a shift that ended
+            // anywhere but this phone's own Check-out button (an admin check-out, a new
+            // day) left iOS reading the rep's position, arrow and all, indefinitely.
+            // A record with no status at all decides nothing: see ShiftTracking.
+            if let live = ShiftTracking.holdChange(forStatus: serverToday?.status) {
+                if live {
+                    LocationTrackingService.shared.startTracking(for: .shift)
+                } else {
+                    LocationTrackingService.shared.stopTracking(for: .shift)
+                }
             }
         }
     }
@@ -370,7 +390,15 @@ class AttendanceViewModel: ObservableObject {
     func toggleAttendance(loc: CLLocation) async {
         // --- CONCURRENCY LOCK (Anti-Double-Firing) ---
         guard !isLoading else { return }
-        
+
+        // GPS was warmed for THIS punch and nothing else (startFlow, or the
+        // "Waiting for high-precision GPS" wait). However this ends below —
+        // accepted, refused, queued offline, or an early return out of the
+        // location or travel-mode gate — that hold goes back here, so the
+        // location arrow never outlives the punch that asked for it. The shift
+        // hold is decided separately, by the punch's direction.
+        defer { Task { @MainActor in LocationTrackingService.shared.stopTracking(for: .punch) } }
+
         let currentSession = KiniAppState.shared.today
         // Sessions-aware: check in whenever not currently clocked in (first punch OR after a
         // check-out — multiple check-in/out per day). No single-cycle "day over" guard: the
@@ -610,9 +638,9 @@ class AttendanceViewModel: ObservableObject {
                     let stamp = String(format: "%.4f, %.4f", loc.coordinate.latitude, loc.coordinate.longitude)
                     checkinLocationStamp = stamp
                     UserDefaults.standard.set(stamp, forKey: "checkin_location_stamp")
-                    LocationTrackingService.shared.startTracking()
+                    LocationTrackingService.shared.startTracking(for: .shift)
                 } else {
-                    LocationTrackingService.shared.stopTracking()
+                    LocationTrackingService.shared.stopTracking(for: .shift)
                 }
             } else if locationRequired {
                 // The fix was lost in flight and the server refused a
