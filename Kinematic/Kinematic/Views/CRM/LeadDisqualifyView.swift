@@ -14,21 +14,50 @@ struct LeadDisqualifyView: View {
     let onDisqualified: (Lead) -> Void
     @Environment(\.dismiss) private var dismiss
 
-    /// Keep these lists in sync with the dashboard's disqualify modal —
-    /// reports group on the resulting string so any divergence shows up
-    /// as a new bucket in the win/loss/disqualify breakdown.
-    private static let unqualifiedReasons: [String] = [
+    /// Keep these lists in sync with the dashboard's disqualify modal and
+    /// Android's `LeadDetailScreen.kt` — reports group on the resulting string
+    /// so any divergence shows up as a new bucket in the win/loss/disqualify
+    /// breakdown. This list HAD drifted: it was missing "Out of region", which
+    /// the other two platforms have offered all along, so an iPhone could never
+    /// file a lead under the bucket the reports already counted.
+    ///
+    /// An existing entry is never renamed or removed either: `lost_reason` is
+    /// stored as free text, so rows already carry these strings and editing one
+    /// orphans that history. Only append, and keep "Other" last.
+    ///
+    /// Unqualified = not a fit right now, expected to be revisited.
+    /// Lost        = closed out; it went elsewhere or evaporated.
+    static let unqualifiedReasons: [String] = [
         "Not ready to buy",
-        "No budget",
-        "Wrong contact",
         "Needs revisit later",
+        "Just checking prices",
+        "No budget",
+        "Budget below our range",
+        "Requirement too small",
+        "Requirement already fulfilled",
+        "Not the decision maker",
+        "Wrong contact",
+        "Invalid / incorrect number",
+        "Out of region",
+        "Project not started yet",
+        "Not interested in this category",
         "Other",
     ]
-    private static let lostReasons: [String] = [
+    static let lostReasons: [String] = [
         "Lost to competitor",
+        "Price too high",
+        "Bought from another dealer",
         "No response",
-        "Junk / spam",
+        "Unreachable / number switched off",
+        "Stopped responding after quotation",
+        "Credit / payment terms not agreed",
+        "Delivery time too long",
+        "Quality / specification mismatch",
+        "Chose a local / unbranded product",
+        "Project cancelled or postponed",
+        "No requirement anymore",
         "Wrong fit",
+        "Junk / spam",
         "Duplicate",
         "Other",
     ]

@@ -115,3 +115,86 @@ final class LeadModelTests: XCTestCase {
         XCTAssertNil(none.fullAddress)
     }
 }
+
+/// The lead close-out reason lists are a CROSS-PLATFORM CONTRACT, not a local UI detail.
+///
+/// `lost_reason` is stored as free text and the win/loss and disqualification reports group on the
+/// string, so the same reason must read identically on web, iOS and Android — a wording that differs
+/// by one character becomes a second bucket on the report. This list is where the drift actually
+/// happened: it shipped without "Out of region", which the other two platforms offered all along, so
+/// an iPhone could never file a lead under a bucket the reports were already counting.
+///
+/// The matching lists live in:
+///   - kinematic-dashboard/src/components/crm/LeadDisqualifyModal.tsx
+///   - Kinematic-App/.../ui/screens/crm/LeadDetailScreen.kt
+final class LeadDisqualifyReasonTests: XCTestCase {
+
+    /// The values shipped before the lists were widened. Rows already carry these strings, so
+    /// dropping or rewording one orphans that history into a bucket nothing offers any more.
+    func testEveryReasonShippedBeforeIsStillOffered() {
+        for r in ["Not ready to buy", "No budget", "Wrong contact", "Needs revisit later", "Other"] {
+            XCTAssertTrue(LeadDisqualifyView.unqualifiedReasons.contains(r), "dropped unqualified reason: \(r)")
+        }
+        for r in ["Lost to competitor", "No response", "Junk / spam", "Wrong fit", "Duplicate", "Other"] {
+            XCTAssertTrue(LeadDisqualifyView.lostReasons.contains(r), "dropped lost reason: \(r)")
+        }
+    }
+
+    func testTheListsAreTheAgreedCrossPlatformSet() {
+        XCTAssertEqual(LeadDisqualifyView.unqualifiedReasons, [
+            "Not ready to buy",
+            "Needs revisit later",
+            "Just checking prices",
+            "No budget",
+            "Budget below our range",
+            "Requirement too small",
+            "Requirement already fulfilled",
+            "Not the decision maker",
+            "Wrong contact",
+            "Invalid / incorrect number",
+            "Out of region",
+            "Project not started yet",
+            "Not interested in this category",
+            "Other",
+        ])
+        XCTAssertEqual(LeadDisqualifyView.lostReasons, [
+            "Lost to competitor",
+            "Price too high",
+            "Bought from another dealer",
+            "No response",
+            "Unreachable / number switched off",
+            "Stopped responding after quotation",
+            "Credit / payment terms not agreed",
+            "Delivery time too long",
+            "Quality / specification mismatch",
+            "Chose a local / unbranded product",
+            "Project cancelled or postponed",
+            "No requirement anymore",
+            "Wrong fit",
+            "Junk / spam",
+            "Duplicate",
+            "Other",
+        ])
+    }
+
+    /// "Out of region" is called out on its own because its absence is the bug this file documents:
+    /// the web and Android have always offered it, and iOS silently did not.
+    func testOutOfRegionIsOfferedOnThisPlatformToo() {
+        XCTAssertTrue(LeadDisqualifyView.unqualifiedReasons.contains("Out of region"))
+    }
+
+    func testNoDuplicatesAndOtherIsLast() {
+        for list in [LeadDisqualifyView.unqualifiedReasons, LeadDisqualifyView.lostReasons] {
+            // A duplicate renders twice in the picker and splits one report bucket in two.
+            XCTAssertEqual(Set(list).count, list.count, "duplicate entry in \(list)")
+            // "Other" is the escape hatch — the only entry that opens the free-text box — so it
+            // belongs at the bottom, not in the middle of the real reasons.
+            XCTAssertEqual(list.last, "Other")
+            // The string IS the report bucket, so stray whitespace makes an invisible near-duplicate.
+            for r in list {
+                XCTAssertFalse(r.isEmpty)
+                XCTAssertEqual(r, r.trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+        }
+    }
+}
