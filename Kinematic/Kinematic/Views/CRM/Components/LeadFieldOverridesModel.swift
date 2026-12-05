@@ -118,6 +118,9 @@ final class LeadFieldOverridesModel: ObservableObject {
         "lead_detail.recent_updates", "lead_detail.activities", "lead_detail.conversations",
     ]
 
+    /// Set form of `leadDetailSectionKeys`, for the membership check in `showSection`.
+    static let leadDetailSectionKeySet: Set<String> = Set(leadDetailSectionKeys)
+
     /// Should this card render?
     ///
     /// False until the settings are back — the same deferral the gated field rows make through `didLoad`. That
@@ -129,6 +132,12 @@ final class LeadFieldOverridesModel: ObservableObject {
     func showSection(_ key: String) -> Bool {
         guard didLoad else { return false }
         if Self.lockedSections.contains(key) { return true }
+        // A key this build does not know always shows, and that is deliberate rather than defensive: the web
+        // resolver (buildSectionHelpers in lib/crmSections.ts) does the same, and if one platform honoured a
+        // stored hide on an unrecognised key while another ignored it, the same configuration would render
+        // differently per device. The server refuses to store an unknown key, so reaching this needs a
+        // hand-written row or a key renamed between releases.
+        guard Self.leadDetailSectionKeySet.contains(key) else { return true }
         return sections[key]?.hidden != true
     }
 
