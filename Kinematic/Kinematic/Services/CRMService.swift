@@ -1019,6 +1019,20 @@ final class CRMService {
     func extractLead(transcript: String, isB2C: Bool) async throws -> ExtractedLead {
         try await postJSON("/api/v1/crm/ai/extract-lead", body: ["transcript": transcript, "is_b2c": isB2C])
     }
+    /// "Fill with voice" / "Smart Fill" for Log Activity — send a dictated or
+    /// pasted transcript, get back structured activity fields to pre-fill the
+    /// compose form. Same single-shot Haiku helper shape as `extractLead`;
+    /// degrades to a heuristic guess server-side rather than ever failing hard.
+    func extractActivity(transcript: String) async throws -> ExtractedActivity {
+        try await postJSON("/api/v1/crm/ai/extract-activity", body: ["transcript": transcript])
+    }
+    /// Deterministic "what should I do next" worklist for the Tasks screen —
+    /// overdue-ness, hot-lead score, deal value, explicit priority. No AI
+    /// call, so it never fails to degrade; `team: true` asks for the whole
+    /// team's worklist instead of just the signed-in user's (admin-only UI).
+    func activitiesNextBest(team: Bool = false, limit: Int = 5) async throws -> [RankedActivity] {
+        try await get("/api/v1/crm/activities/next-best", query: ["team": team ? "true" : "false", "limit": "\(limit)"])
+    }
 
     // MARK: - Media signing (private-bucket images → short-lived signed URLs)
 
