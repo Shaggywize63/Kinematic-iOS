@@ -7,8 +7,13 @@ import SwiftUI
 struct MyTasksView: View {
     @StateObject private var vm = MyTasksViewModel()
 
+    /// Bumped after a completion from the list below, so `SuggestedNextCard`
+    /// drops a just-closed activity instead of waiting for its own next mount.
+    @State private var suggestionRefresh = 0
+
     var body: some View {
         VStack(spacing: 0) {
+            SuggestedNextCard(refreshToken: suggestionRefresh)
             controls
             Divider()
             content
@@ -121,7 +126,10 @@ struct MyTasksView: View {
             ForEach(vm.sections) { group in
                 Section {
                     ForEach(group.tasks) { task in
-                        MyTaskRow(task: task) { t, done in await vm.setCompleted(t, completed: done) }
+                        MyTaskRow(task: task) { t, done in
+                            await vm.setCompleted(t, completed: done)
+                            suggestionRefresh += 1
+                        }
                     }
                 } header: {
                     HStack {
