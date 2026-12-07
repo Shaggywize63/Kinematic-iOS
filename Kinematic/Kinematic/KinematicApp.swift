@@ -4355,6 +4355,9 @@ struct KinematicApp: App {
                         WidgetDeepLink.shared.handle(url)
                         return
                     }
+                    // Returning from the system browser after connecting Google/
+                    // Outlook Calendar or Gmail (Phase 5 of the integrations plan).
+                    if IntegrationsDeepLink.shared.handle(url) { return }
                     guard (url.host ?? "").lowercased() == "reset-password" else { return }
                     let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
                     let q = comps?.queryItems ?? []

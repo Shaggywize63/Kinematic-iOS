@@ -6497,6 +6497,22 @@
         }
       }
     },
+    "Connect": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कनेक्ट करें"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಸಂಪರ್ಕಿಸಿ"
+          }
+        }
+      }
+    },
     "Connected": {
       "localizations": {
         "hi": {
@@ -8849,6 +8865,22 @@
         }
       }
     },
+    "Disconnect": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "डिसकनेक्ट करें"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಸಂಪರ್ಕ ಕಡಿತಗೊಳಿಸಿ"
+          }
+        }
+      }
+    },
     "Discount": {
       "localizations": {
         "hi": {
@@ -9377,6 +9409,22 @@
         }
       }
     },
+    "Each person connects their own account. Disconnecting only affects your own sync.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "हर व्यक्ति अपना खुद का अकाउंट कनेक्ट करता है। डिसकनेक्ट करने से केवल आपकी सिंक पर असर पड़ता है।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಪ್ರತಿಯೊಬ್ಬ ವ್ಯಕ್ತಿ ತಮ್ಮದೇ ಖಾತೆಯನ್ನು ಸಂಪರ್ಕಿಸುತ್ತಾರೆ. ಸಂಪರ್ಕ ಕಡಿತಗೊಳಿಸುವುದರಿಂದ ಕೇವಲ ನಿಮ್ಮ ಸಿಂಕ್‌ ಮೇಲೆ ಪರಿಣಾಮ ಬೀರುತ್ತದೆ."
+          }
+        }
+      }
+    },
     "Each person's rate is set by their own day's count, not the team's combined total.": {
       "localizations": {
         "hi": {
@@ -9645,6 +9693,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಇಮೇಲ್ ಟೆಂಪ್ಲೇಟ್‌ಗಳು"
+          }
+        }
+      }
+    },
+    "Email threads will stop being logged as activities.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ईमेल थ्रेड अब एक्टिविटी के रूप में लॉग नहीं होंगे।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಇಮೇಲ್ ಥ್ರೆಡ್‌ಗಳು ಇನ್ನು ಮುಂದೆ ಚಟುವಟಿಕೆಗಳಾಗಿ ಲಾಗ್ ಆಗುವುದಿಲ್ಲ."
           }
         }
       }
@@ -11537,6 +11601,22 @@
         }
       }
     },
+    "Gmail": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gmail"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gmail"
+          }
+        }
+      }
+    },
     "Go Back": {
       "localizations": {
         "hi": {
@@ -11581,6 +11661,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಹೋಮ್‌ಗೆ ಹೋಗಿ"
+          }
+        }
+      }
+    },
+    "Google Calendar": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Calendar"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Calendar"
           }
         }
       }
@@ -12477,6 +12573,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಒಳನೋಟಗಳು ಸಿದ್ಧವಾಗಿವೆ"
+          }
+        }
+      }
+    },
+    "Integrations": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इंटीग्रेशन"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಇಂಟಿಗ್ರೇಶನ್‌ಗಳು"
           }
         }
       }
@@ -16241,6 +16353,22 @@
         }
       }
     },
+    "New activities will stop syncing to this calendar.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "नई एक्टिविटी अब इस कैलेंडर में सिंक नहीं होंगी।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಹೊಸ ಚಟುವಟಿಕೆಗಳು ಇನ್ನು ಮುಂದೆ ಈ ಕ್ಯಾಲೆಂಡರ್‌ಗೆ ಸಿಂಕ್ ಆಗುವುದಿಲ್ಲ."
+          }
+        }
+      }
+    },
     "New claim": {
       "localizations": {
         "hi": {
@@ -19169,6 +19297,22 @@
         }
       }
     },
+    "Not set up": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सेट अप नहीं है"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಹೊಂದಿಸಲಾಗಿಲ್ಲ"
+          }
+        }
+      }
+    },
     "Not sure": {
       "localizations": {
         "hi": {
@@ -20225,6 +20369,22 @@
         }
       }
     },
+    "Outlook Calendar": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outlook Calendar"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outlook Calendar"
+          }
+        }
+      }
+    },
     "Outstanding": {
       "localizations": {
         "hi": {
@@ -20829,6 +20989,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಪ್ರತಿ SKU ಘಟಕಗಳು"
+          }
+        }
+      }
+    },
+    "Per-account calendar sync": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "प्रति-अकाउंट कैलेंडर सिंक"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಪ್ರತಿ-ಖಾತೆ ಕ್ಯಾಲೆಂಡರ್ ಸಿಂಕ್"
+          }
+        }
+      }
+    },
+    "Per-account email logging": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "प्रति-अकाउंट ईमेल लॉगिंग"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಪ್ರತಿ-ಖಾತೆ ಇಮೇಲ್ ಲಾಗಿಂಗ್"
           }
         }
       }
@@ -22013,6 +22205,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಉತ್ಪನ್ನದ ಹೆಸರು"
+          }
+        }
+      }
+    },
+    "Productivity & Email": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "प्रोडक्टिविटी और ईमेल"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಉತ್ಪಾದಕತೆ ಮತ್ತು ಇಮೇಲ್"
           }
         }
       }
@@ -28013,6 +28221,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಸಿಂಕ್ ಸಂಪರ್ಕ / API ದೋಷ"
+          }
+        }
+      }
+    },
+    "Sync now": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अभी सिंक करें"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಈಗಲೇ ಸಿಂಕ್ ಮಾಡಿ"
           }
         }
       }
