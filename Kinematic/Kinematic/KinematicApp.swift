@@ -3392,19 +3392,33 @@ class KinematicRepository {
     // --- MY FORM SUBMISSIONS (field executive: view / edit / export own filled forms) ---
 
     /// The signed-in rep's OWN submitted forms, newest first (`GET /forms/submissions`). One page at a time.
+    /// Pass `templateId` to list a single form's reports (what "My Reports" does once a category is opened).
     /// Returns nil on any failure so the list can show an error state instead of crashing.
-    func getMyFormSubmissions(page: Int = 1, limit: Int = 20) async -> FormSubmissionPage? {
+    func getMyFormSubmissions(page: Int = 1, limit: Int = 20, templateId: String? = nil) async -> FormSubmissionPage? {
         do {
-            let res: ApiResponse<FormSubmissionPage>? = try await performRequest(
-                "/forms/submissions",
-                queryItems: [
-                    URLQueryItem(name: "page", value: String(max(1, page))),
-                    URLQueryItem(name: "limit", value: String(max(1, limit))),
-                ]
-            )
+            var items = [
+                URLQueryItem(name: "page", value: String(max(1, page))),
+                URLQueryItem(name: "limit", value: String(max(1, limit))),
+            ]
+            if let templateId = templateId, !templateId.isEmpty {
+                items.append(URLQueryItem(name: "template_id", value: templateId))
+            }
+            let res: ApiResponse<FormSubmissionPage>? = try await performRequest("/forms/submissions", queryItems: items)
             return res?.data
         } catch {
             print("⚠️ FETCH_MY_SUBMISSIONS_FAILED: \(error)")
+            return nil
+        }
+    }
+
+    /// The rep's own submissions folded by form (`GET /forms/submissions/groups`) — the categories
+    /// "My Reports" opens on. Nil on any failure, so the view falls back to the flat list.
+    func getMyFormSubmissionGroups() async -> FormSubmissionGroupsPayload? {
+        do {
+            let res: ApiResponse<FormSubmissionGroupsPayload>? = try await performRequest("/forms/submissions/groups")
+            return res?.data
+        } catch {
+            print("⚠️ FETCH_MY_SUBMISSION_GROUPS_FAILED: \(error)")
             return nil
         }
     }
