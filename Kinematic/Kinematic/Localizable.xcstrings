@@ -11185,6 +11185,22 @@
         }
       }
     },
+    "Forms you submit will show up here, grouped by form.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपके भेजे गए फ़ॉर्म यहाँ फ़ॉर्म के अनुसार समूहों में दिखेंगे।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನೀವು ಸಲ್ಲಿಸುವ ಫಾರ್ಮ್‌ಗಳು ಇಲ್ಲಿ ಫಾರ್ಮ್‌ವಾರು ಗುಂಪುಗಳಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ."
+          }
+        }
+      }
+    },
     "Formula": {
       "localizations": {
         "hi": {
@@ -18769,6 +18785,22 @@
         }
       }
     },
+    "No reports yet": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अभी कोई रिपोर्ट नहीं"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಇನ್ನೂ ಯಾವುದೇ ವರದಿ ಇಲ್ಲ"
+          }
+        }
+      }
+    },
     "No requirement anymore": {
       "localizations": {
         "hi": {
@@ -20349,6 +20381,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಇತರೆ (ನಗರ ಟೈಪ್ ಮಾಡಿ)…"
+          }
+        }
+      }
+    },
+    "Other forms": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अन्य फ़ॉर्म"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಇತರ ಫಾರ್ಮ್‌ಗಳು"
           }
         }
       }
