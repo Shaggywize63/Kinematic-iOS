@@ -2529,6 +2529,22 @@
         }
       }
     },
+    "Approximate location is on": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अनुमानित लोकेशन चालू है"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಅಂದಾಜು ಸ್ಥಳ ಆನ್ ಆಗಿದೆ"
+          }
+        }
+      }
+    },
     "Area": {
       "localizations": {
         "hi": {
@@ -30417,6 +30433,22 @@
         }
       }
     },
+    "Turn On Precise": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सटीक चालू करें"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನಿಖರ ಆನ್ ಮಾಡಿ"
+          }
+        }
+      }
+    },
     "Turn on Location in your phone settings, then tap Retry.": {
       "localizations": {
         "hi": {
@@ -33149,6 +33181,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ನಿಮ್ಮ ನೀತಿ"
+          }
+        }
+      }
+    },
+    "Your position can be off by kilometres and won’t show on the map. Turn on Precise Location.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपकी लोकेशन कई किलोमीटर तक गलत हो सकती है और मैप पर नहीं दिखेगी। सटीक लोकेशन (Precise Location) चालू करें।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನಿಮ್ಮ ಸ್ಥಳವು ಹಲವಾರು ಕಿಲೋಮೀಟರ್‌ವರೆಗೆ ತಪ್ಪಾಗಿರಬಹುದು ಮತ್ತು ನಕ್ಷೆಯಲ್ಲಿ ಕಾಣಿಸುವುದಿಲ್ಲ. ನಿಖರ ಸ್ಥಳ (Precise Location) ಆನ್ ಮಾಡಿ."
           }
         }
       }
