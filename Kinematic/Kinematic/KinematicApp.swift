@@ -2223,6 +2223,15 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
     /// returning, already-authorized user never flashes the gate before the
     /// first (off-main) read lands.
     @Published private(set) var locationServicesOn: Bool = true
+    /// Full (precise) vs reduced ("approximate") accuracy, mirrored for the UI so
+    /// the approximate-location nudge reacts the instant it changes. Defaults to
+    /// `true` so we never flash the nudge before the first read lands.
+    @Published private(set) var isPreciseAuthorizedPublished: Bool = true
+
+    /// Purpose key matched to `NSLocationTemporaryUsageDescriptionDictionary` in
+    /// Info.plist. iOS shows that dictionary's string when we ask a rep who is on
+    /// "approximate location" to grant precise accuracy for this session.
+    static let fullAccuracyPurposeKey = "LiveTracking"
 
     // --- Fix-driven live ping (trail density) ---
     // The trail was showing only a couple of points/day because the live
@@ -2252,6 +2261,7 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
         // the master-switch read happens off the main thread.
         self.authorizationStatus = locationManager.authorizationStatus
         self.refreshServicesEnabled()
+        self.isPreciseAuthorizedPublished = locationManager.accuracyAuthorization == .fullAccuracy
 
         // Defer background update activation to prevent launch-time crashes.
         //
@@ -2378,7 +2388,51 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
             // live shift's trail. `startUpdatingLocation()` is safe to repeat.
             isTracking = true
             locationManager.startUpdatingLocation()
+            // A rep on "approximate location" (iOS reduced accuracy) only ever
+            // sends km-scale fixes, which the live trail then drops — so the map
+            // looks empty and distance is wrong. The moment we start reading
+            // location, ask iOS for precise accuracy for this session.
+            requestPreciseAccuracyIfNeeded()
         }
+    }
+
+    /// When location is authorized but only at REDUCED accuracy ("approximate
+    /// location"), ask iOS for temporary full accuracy — the system
+    /// "Allow Precise Location?" prompt, keyed to the Info.plist purpose string.
+    /// Granting it gives full-accuracy fixes for the rest of this app session; a
+    /// rep who wants it permanent flips Precise Location on in Settings. No-op
+    /// when already precise, when unauthorized, or for a tenant that doesn't track
+    /// continuously (nothing to make precise there). Routed to main because the
+    /// shared manager was created there and a punch hold can start off-main.
+    func requestPreciseAccuracyIfNeeded() {
+        guard !ClientFeatures.isTataTiscon else { return }
+        // The shared manager was created on main and a punch hold can start
+        // off-main, so hop to main before touching it or raising the prompt.
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in self?.requestPreciseAccuracyIfNeeded() }
+            return
+        }
+        switch locationManager.authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse: break
+        default: return
+        }
+        guard locationManager.accuracyAuthorization == .reducedAccuracy else {
+            refreshPreciseAuthorizedMirror()
+            return
+        }
+        locationManager.requestTemporaryFullAccuracyAuthorization(withPurposeKey: Self.fullAccuracyPurposeKey) { [weak self] _ in
+            // Whatever the rep chose, mirror the resulting accuracy for the UI and
+            // re-report the honest state so the dashboard reflects it immediately.
+            self?.refreshPreciseAuthorizedMirror()
+            self?.reportLocationStatus()
+        }
+    }
+
+    /// Republish `isPreciseAuthorizedPublished` from the live authorization, on main.
+    func refreshPreciseAuthorizedMirror() {
+        let precise = locationManager.accuracyAuthorization == .fullAccuracy
+        if Thread.isMainThread { self.isPreciseAuthorizedPublished = precise }
+        else { DispatchQueue.main.async { self.isPreciseAuthorizedPublished = precise } }
     }
 
     private func armPunchHoldExpiry() {
@@ -2472,6 +2526,11 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
     func refreshLocationGateState() {
         self.authorizationStatus = locationManager.authorizationStatus
         refreshServicesEnabled()
+        refreshPreciseAuthorizedMirror()
+        // Returning to the foreground on "approximate location": re-raise the
+        // precise prompt. iOS throttles a repeat request (it no-ops if it recently
+        // asked or the rep declined), so this never spams.
+        requestPreciseAccuracyIfNeeded()
     }
 
     /// Fire-and-forget honest report of the device's location state to
@@ -2500,7 +2559,11 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
         // instant the user answers the permission prompt or flips the setting.
         self.authorizationStatus = manager.authorizationStatus
         refreshServicesEnabled()
+        refreshPreciseAuthorizedMirror()
         reportLocationStatus()
+        // Just granted location (or the accuracy setting changed): if it landed on
+        // reduced accuracy, immediately ask for precise so tracking isn't km-scale.
+        requestPreciseAccuracyIfNeeded()
     }
 }
 
