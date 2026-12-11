@@ -21,6 +21,12 @@ struct PaymentCollectView: View {
     @State private var pickedId: String
     @State private var pickedName: String
     @State private var showPicker: Bool
+    /// Dealer-direct clients (Solar Seeds) collect from DEALERS: outlet ordering ("book_order") is hidden and dealer
+    /// ordering ("dealer_order") is on. Their picker lists the rep's dealers; "Outlets" switches back for an odd
+    /// outlet collection.
+    @State private var outletsInstead = false
+    /// What was picked: a dealer (the payment carries distributor_id and no outlet) or an outlet.
+    @State private var pickedIsDealer = false
 
     @State private var mode: String = "cash"
     @State private var amount: String = ""
@@ -54,6 +60,13 @@ struct PaymentCollectView: View {
 
     private let modes = ["cash", "upi", "cheque", "credit_adjustment"]
 
+    private var dealerMode: Bool {
+        outletId.isEmpty && !outletsInstead
+            && ClientFeatures.menuVisible("dealer_order") && !ClientFeatures.menuVisible("book_order")
+    }
+    /// Whether the party row talks about a dealer: what was picked, or — before a pick — what the picker offers.
+    private var partyIsDealer: Bool { pickedId.isEmpty ? dealerMode : pickedIsDealer }
+
     init(outletId: String, outletName: String?) {
         self.outletId = outletId
         self.outletName = outletName
@@ -67,10 +80,11 @@ struct PaymentCollectView: View {
             queueBanner
             companySection
             outletSection
-            if !pickedId.isEmpty { outstandingSection }
+            // Outstanding / allocation are the OUTLET's open invoices; a dealer payment is always on account.
+            if !pickedId.isEmpty && !pickedIsDealer { outstandingSection }
             modeSection
             amountSection
-            allocationSection
+            if !pickedIsDealer { allocationSection }
             if mode == "cheque" { chequeSection }
             if let message = errorMsg {
                 Section { Text(message).font(.caption).foregroundColor(.red) }
@@ -80,18 +94,29 @@ struct PaymentCollectView: View {
         .navigationTitle("Collect Payment")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: Binding(get: { showPicker && companyConfirmed }, set: { showPicker = $0 })) {
-            OutletPickerView(onPick: { outlet in
-                pickedId = outlet.id
-                pickedName = OutletPickerLogic.displayName(outlet)
-                showPicker = false
-                errorMsg = nil
-            })
+            if dealerMode {
+                DealerPickerView(onPick: { dealer in
+                    pickedId = dealer.id
+                    pickedName = DealerPickerLogic.displayName(dealer)
+                    pickedIsDealer = true
+                    showPicker = false
+                    errorMsg = nil
+                }, onOutlets: { outletsInstead = true })
+            } else {
+                OutletPickerView(onPick: { outlet in
+                    pickedId = outlet.id
+                    pickedName = OutletPickerLogic.displayName(outlet)
+                    pickedIsDealer = false
+                    showPicker = false
+                    errorMsg = nil
+                })
+            }
         }
         .task {
             await companyVm.loadCompanies()
             if !companyVm.companyPickRequired { companyConfirmed = true }
         }
-        .task(id: "\(pickedId)|\(companyConfirmed)|\(companyVm.activeCompanyId ?? "")") { await loadOutstanding() }
+        .task(id: "\(pickedId)|\(pickedIsDealer)|\(companyConfirmed)|\(companyVm.activeCompanyId ?? "")") { await loadOutstanding() }
         .sheet(isPresented: showCompanyPicker) {
             CompanyPickerSheet(companies: companyVm.companies, activeId: companyVm.activeCompanyId, required: !companyConfirmed) { id in
                 companyVm.selectCompany(id)
@@ -139,13 +164,21 @@ struct PaymentCollectView: View {
     }
 
     private var outletSection: some View {
-        Section("Outlet") {
+        Section(partyIsDealer ? "Dealer" : "Outlet") {
             HStack {
-                Text(pickedName.isEmpty ? "No outlet chosen" : pickedName)
-                    .font(.subheadline.weight(.semibold))
+                if pickedName.isEmpty {
+                    Text(partyIsDealer ? "No dealer chosen" : "No outlet chosen").font(.subheadline.weight(.semibold))
+                } else {
+                    Text(pickedName).font(.subheadline.weight(.semibold))
+                }
                 Spacer()
-                Button(pickedId.isEmpty ? "Choose outlet" : "Change") { showPicker = true }
-                    .buttonStyle(.borderless)
+                if !pickedId.isEmpty {
+                    Button("Change") { showPicker = true }.buttonStyle(.borderless)
+                } else if dealerMode {
+                    Button("Choose dealer") { showPicker = true }.buttonStyle(.borderless)
+                } else {
+                    Button("Choose outlet") { showPicker = true }.buttonStyle(.borderless)
+                }
             }
         }
     }
@@ -292,7 +325,7 @@ struct PaymentCollectView: View {
     private func loadOutstanding() async {
         outstanding = nil
         outstandingLoading = false
-        if pickedId.isEmpty || !companyConfirmed { return }
+        if pickedId.isEmpty || !companyConfirmed || pickedIsDealer { return }
         outstandingLoading = true
         let result = await DistributionAPI.shared.outstanding(outletId: pickedId)
         if Task.isCancelled { return }
@@ -303,7 +336,8 @@ struct PaymentCollectView: View {
     private func record() {
         if busy { return }
         if let problem = PaymentAllocation.validate(outletId: pickedId, amountText: amount, mode: mode,
-                                                    hasChequeImage: chequeImageURL != nil) {
+                                                    hasChequeImage: chequeImageURL != nil,
+                                                    dealer: dealerMode || pickedIsDealer) {
             errorMsg = problem
             return
         }
@@ -311,21 +345,24 @@ struct PaymentCollectView: View {
         busy = true
         errorMsg = nil
         let key = draftKey
-        let outlet = pickedId
+        let isDealer = pickedIsDealer
+        let party = pickedId
         let name: String? = pickedName.isEmpty ? nil : pickedName
         let selectedMode = mode
         let ref: String? = reference.isEmpty ? nil : reference
         let bank: String? = chequeBank.isEmpty ? nil : chequeBank
         let image = chequeImageURL
-        let choice: PaymentAllocation.Choice = onAccount ? .onAccount : .autoAllocate
+        // A dealer payment has no outlet invoices to land on: it is always on account.
+        let choice: PaymentAllocation.Choice = (onAccount || isDealer) ? .onAccount : .autoAllocate
         Task {
             // The rep's current fix, or nil (permission off, no fix in a few seconds): never blocks recording.
             var gps: GeoPoint? = nil
             if let fix = await CurrentLocationProvider.oneShot(timeout: 4) {
                 gps = GeoPoint(lat: fix.lat, lng: fix.lng)
             }
-            let base = PaymentInput(outlet_id: outlet, mode: selectedMode, amount: amt, reference: ref, cheque_bank: bank,
-                                    cheque_date: nil, cheque_image_url: image, applied_to_invoices: nil, gps: gps)
+            let base = PaymentInput(outlet_id: isDealer ? nil : party, mode: selectedMode, amount: amt, reference: ref,
+                                    cheque_bank: bank, cheque_date: nil, cheque_image_url: image, applied_to_invoices: nil,
+                                    gps: gps, distributor_id: isDealer ? party : nil)
             let outcome = await DistributionSync.shared.recordPayment(input: base, payload: PaymentAllocation.payload(choice: choice),
                                                                       outletName: name, idempotencyKey: key)
             busy = false

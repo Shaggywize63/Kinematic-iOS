@@ -147,3 +147,75 @@ struct OrderOutletPickView: View {
         if picked == nil { dismiss() }
     }
 }
+
+/// Dealers whose name or code contains every word typed (case-insensitive); all of them for a blank query.
+enum DealerPickerLogic {
+    static func filter(_ dealers: [DistributorLite], query: String) -> [DistributorLite] {
+        let words = query.lowercased().split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        if words.isEmpty { return dealers }
+        return dealers.filter { d in
+            let hay = [d.name, d.code].compactMap { $0 }.joined(separator: " ").lowercased()
+            return words.allSatisfy { hay.contains($0) }
+        }
+    }
+
+    static func displayName(_ d: DistributorLite) -> String { d.name ?? d.code ?? d.id }
+}
+
+/// The dealers this rep may collect from (`GET /salesman/distributors` — the same dealer book Dealer Order uses),
+/// filtered as the rep types. Used by Collect Payment on dealer-direct clients (Solar Seeds), where the dealer — not
+/// an outlet — is the party that pays. `onOutlets`, when given, switches back to the outlet list.
+struct DealerPickerView: View {
+    let onPick: (DistributorLite) -> Void
+    var onOutlets: (() -> Void)? = nil
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var dealers: [DistributorLite] = []
+    @State private var loading = true
+
+    var body: some View {
+        NavigationStack {
+            content
+                .navigationTitle("Choose dealer")
+                .navigationBarTitleDisplayMode(.inline)
+                .searchable(text: $query, prompt: "Search by dealer name or code")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    if let onOutlets = onOutlets {
+                        ToolbarItem(placement: .primaryAction) { Button("Outlets") { onOutlets() } }
+                    }
+                }
+                .task {
+                    dealers = (try? await DistributionAPI.shared.myDealers()) ?? []
+                    loading = false
+                }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        let shown = DealerPickerLogic.filter(dealers, query: query)
+        if loading {
+            HStack(spacing: 10) { ProgressView(); Text("Loading dealers…").foregroundColor(.secondary) }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if dealers.isEmpty {
+            Text("No dealers assigned to you yet.").foregroundColor(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if shown.isEmpty {
+            Text("No dealers match your search.").foregroundColor(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            List(shown) { d in
+                Button { onPick(d) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(DealerPickerLogic.displayName(d)).font(.subheadline.weight(.semibold)).foregroundColor(.primary)
+                        if let code = d.code, !code.isEmpty, d.name != nil {
+                            Text(code).font(.caption).foregroundColor(.secondary)
+                        }
+                    }
+                }
+            }
+            .listStyle(.plain)
+        }
+    }
+}
