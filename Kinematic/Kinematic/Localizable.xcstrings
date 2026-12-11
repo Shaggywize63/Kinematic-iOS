@@ -5297,6 +5297,22 @@
         }
       }
     },
+    "Choose a dealer first": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पहले डीलर चुनें"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಮೊದಲು ಡೀಲರ್ ಆಯ್ಕೆಮಾಡಿ"
+          }
+        }
+      }
+    },
     "Choose a lead": {
       "localizations": {
         "hi": {
@@ -5377,6 +5393,22 @@
         }
       }
     },
+    "Choose an outlet first": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पहले आउटलेट चुनें"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಮೊದಲು ಔಟ್‌ಲೆಟ್ ಆಯ್ಕೆಮಾಡಿ"
+          }
+        }
+      }
+    },
     "Choose another outlet to book an order": {
       "localizations": {
         "hi": {
@@ -5389,6 +5421,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಆರ್ಡರ್ ಬುಕ್ ಮಾಡಲು ಬೇರೆ ಔಟ್‌ಲೆಟ್ ಆಯ್ಕೆಮಾಡಿ"
+          }
+        }
+      }
+    },
+    "Choose dealer": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "डीलर चुनें"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಡೀಲರ್ ಆಯ್ಕೆಮಾಡಿ"
           }
         }
       }
@@ -17409,6 +17457,22 @@
         }
       }
     },
+    "No dealer chosen": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कोई डीलर नहीं चुना गया"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಯಾವುದೇ ಡೀಲರ್ ಆಯ್ಕೆಯಾಗಿಲ್ಲ"
+          }
+        }
+      }
+    },
     "No dealers assigned to you yet.": {
       "localizations": {
         "hi": {
@@ -17421,6 +17485,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ನಿಮಗೆ ಇನ್ನೂ ಯಾವುದೇ ಡೀಲರ್ ನಿಯೋಜಿಸಿಲ್ಲ."
+          }
+        }
+      }
+    },
+    "No dealers match your search.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपकी खोज से कोई डीलर मेल नहीं खाता।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನಿಮ್ಮ ಹುಡುಕಾಟಕ್ಕೆ ಯಾವುದೇ ಡೀಲರ್ ಹೊಂದಿಕೆಯಾಗಲಿಲ್ಲ."
           }
         }
       }
@@ -18365,6 +18445,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಲಿಂಕ್ ಮಾಡಲು ಬೇರೆ ವೆಚ್ಚಗಳಿಲ್ಲ"
+          }
+        }
+      }
+    },
+    "No outlet chosen": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कोई आउटलेट नहीं चुना गया"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಯಾವುದೇ ಔಟ್‌ಲೆಟ್ ಆಯ್ಕೆಯಾಗಿಲ್ಲ"
           }
         }
       }
@@ -20573,6 +20669,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಔಟ್‌ಲೆಟ್ ಹೆಸರು *"
+          }
+        }
+      }
+    },
+    "Outlets": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आउटलेट"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಔಟ್‌ಲೆಟ್‌ಗಳು"
           }
         }
       }
@@ -25901,6 +26013,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಕಂಪನಿ ಹೆಸರಿನಿಂದ ಹುಡುಕಿ"
+          }
+        }
+      }
+    },
+    "Search by dealer name or code": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "डीलर के नाम या कोड से खोजें"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಡೀಲರ್ ಹೆಸರು ಅಥವಾ ಕೋಡ್ ಮೂಲಕ ಹುಡುಕಿ"
           }
         }
       }

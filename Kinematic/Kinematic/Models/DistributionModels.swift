@@ -200,7 +200,8 @@ struct AppliedInvoice: Codable, Equatable {
 }
 
 struct PaymentInput: Codable {
-    let outlet_id: String
+    /// Nil for a dealer-direct collection (Solar Seeds: the dealer pays, there is no outlet — see `distributor_id`).
+    let outlet_id: String?
     let mode: String
     let amount: Double
     let reference: String?
@@ -213,6 +214,9 @@ struct PaymentInput: Codable {
     /// account); false = keep the whole amount on account; nil = key not sent (the behaviour before this existed).
     /// Ignored by the server when `applied_to_invoices` is sent. See `PaymentAllocation`.
     var auto_allocate: Bool? = nil
+    /// The dealer, for a dealer-direct collection; nil on outlet collections (the server resolves the outlet's
+    /// distributor itself). Optional, so payments queued by older builds still decode.
+    var distributor_id: String? = nil
 }
 
 struct ReturnLineInput: Codable {
@@ -235,7 +239,7 @@ struct ReturnInput: Codable {
 struct DistributionPayment: Codable, Identifiable {
     let id: String
     let payment_no: String
-    let outlet_id: String
+    let outlet_id: String?   // nil on a dealer-direct payment
     let mode: String
     let amount: Double
     let received_at: String
