@@ -285,6 +285,10 @@ enum SecondaryRoute: String, Identifiable {
         case .distributorStock: return "distribution_stock"
         case .damageLog:        return "distribution_damage"
         case .dealerOrder:      return "distribution_orders"
+        // Offers rides the module the web Schemes page uses, with the same
+        // `hasModule` semantics SideMenuView gates the row on — so the row and
+        // the sheet can never disagree about whether a client has it.
+        case .offers:           return "distribution_schemes"
         default:                return nil
         }
     }
@@ -311,7 +315,7 @@ enum SecondaryRoute: String, Identifiable {
             return "distribution"
         // Module-gated distribution routes — no package fallback; the module
         // gate above (`requiredModule` / `strictModule`) is the sole check.
-        case .vanLoad, .distributorStock, .damageLog, .stockBatches, .dealerOrder, .incentives:
+        case .vanLoad, .distributorStock, .damageLog, .stockBatches, .dealerOrder, .incentives, .offers:
             return nil
         }
     }
