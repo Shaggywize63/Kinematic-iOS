@@ -457,9 +457,9 @@ extension AttendanceViewModel {
             punchReachedServerOnline(isCheckIn: isCheckIn, modeSent: modeToSend, record: record, shiftBefore: shiftBefore)
             if isCheckIn {
                 rememberCheckinLocation(loc)
-                LocationTrackingService.shared.startTracking()
+                LocationTrackingService.shared.startTracking(for: .shift)
             } else {
-                LocationTrackingService.shared.stopTracking()
+                LocationTrackingService.shared.stopTracking(for: .shift)
             }
         case .held:
             // Stays in the queue; Home shows the stand-in and the "will sync when online" notice.

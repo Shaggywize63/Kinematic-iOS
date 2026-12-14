@@ -46,6 +46,25 @@ final class AppLanguageTests: XCTestCase {
         XCTAssertNil(L10n.bundle(for: .english))
     }
 
+    /// The dropdown row label: native script first, English after it where the two differ.
+    ///
+    /// English must NOT read "English (English)", and the native name must come first — someone who cannot
+    /// read the language the app is currently in finds theirs by its own script, which is the whole reason
+    /// this label is built this way and never run through `L10n`.
+    func testMenuLabelPutsTheNativeScriptFirst() {
+        XCTAssertEqual(AppLanguage.english.menuLabel, "English")
+        XCTAssertEqual(AppLanguage.hindi.menuLabel, "हिन्दी (Hindi)")
+        XCTAssertEqual(AppLanguage.kannada.menuLabel, "ಕನ್ನಡ (Kannada)")
+    }
+
+    /// Every language offers a label, and no two collide — a dropdown with two identical rows is unusable.
+    func testEveryLanguageHasADistinctMenuLabel() {
+        let labels = AppLanguage.allCases.map(\.menuLabel)
+        XCTAssertEqual(labels.count, 3)
+        XCTAssertEqual(Set(labels).count, labels.count)
+        XCTAssertFalse(labels.contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }))
+    }
+
     func testAKnownLabelIsTranslatedAndEverythingElsePassesThrough() {
         XCTAssertEqual(L10n.t("Cancel", language: .english), "Cancel")
         XCTAssertEqual(L10n.t("Cancel", language: .hindi), "रद्द करें")

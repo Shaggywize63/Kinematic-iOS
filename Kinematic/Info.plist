@@ -49,6 +49,11 @@
 	<string>Continuous location is required for background visit verification and field safety.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>We need your location to verify store visits and attendance.</string>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+	<dict>
+		<key>LiveTracking</key>
+		<string>Precise location is needed to verify store visits and attendance and to show your route accurately on the live map. With approximate location your position can be off by several kilometres.</string>
+	</dict>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>We need gallery access if you choose to upload an existing photo.</string>
 	<key>NSMicrophoneUsageDescription</key>

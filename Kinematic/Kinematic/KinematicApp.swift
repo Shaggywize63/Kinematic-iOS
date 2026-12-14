@@ -520,6 +520,11 @@ class KiniAppState: ObservableObject {
         self.showSideMenu = false
         self.activeSecondaryRoute = nil
         stopTrackingTimer()
+        // Signing out ends every reason to read this person's position. The ping
+        // timer was already stopped here; the location updates themselves were not,
+        // so the arrow stayed on over the sign-in screen for whoever picked the
+        // phone up next.
+        LocationTrackingService.shared.stopAllTracking()
     }
     
     // --- LIVE TRACKING ENGINE ---
@@ -2218,6 +2223,15 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
     /// returning, already-authorized user never flashes the gate before the
     /// first (off-main) read lands.
     @Published private(set) var locationServicesOn: Bool = true
+    /// Full (precise) vs reduced ("approximate") accuracy, mirrored for the UI so
+    /// the approximate-location nudge reacts the instant it changes. Defaults to
+    /// `true` so we never flash the nudge before the first read lands.
+    @Published private(set) var isPreciseAuthorizedPublished: Bool = true
+
+    /// Purpose key matched to `NSLocationTemporaryUsageDescriptionDictionary` in
+    /// Info.plist. iOS shows that dictionary's string when we ask a rep who is on
+    /// "approximate location" to grant precise accuracy for this session.
+    static let fullAccuracyPurposeKey = "LiveTracking"
 
     // --- Fix-driven live ping (trail density) ---
     // The trail was showing only a couple of points/day because the live
@@ -2247,6 +2261,7 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
         // the master-switch read happens off the main thread.
         self.authorizationStatus = locationManager.authorizationStatus
         self.refreshServicesEnabled()
+        self.isPreciseAuthorizedPublished = locationManager.accuracyAuthorization == .fullAccuracy
 
         // Defer background update activation to prevent launch-time crashes.
         //
@@ -2296,17 +2311,147 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
         }
     }
     
-    func startTracking() {
+    // MARK: - Why continuous tracking is on
+    //
+    // The blue location arrow in the Dynamic Island is iOS telling the rep that
+    // their position is being read. During a shift that is correct and required;
+    // at every other moment it is wrong — and it was on permanently. Five call
+    // sites started continuous updates and only the check-out button ever
+    // stopped them, so opening the Attendance tab while checked out, cancelling
+    // the selfie camera, or signing out each left updates running for the life of
+    // the process, background included (`allowsBackgroundLocationUpdates`).
+    //
+    // So the decision no longer sits at the call sites, where it kept being
+    // forgotten. Each one takes a named HOLD and gives it back; iOS is asked for
+    // updates exactly while at least one hold is out:
+    //
+    //   .shift — the rep is checked in. Taken when a punch is accepted or a Home
+    //            refresh says they are on shift; released on check-out, on a
+    //            refresh that says the shift is over, and on sign-out.
+    //   .punch — a punch is in flight and needs a fix. Released when the punch
+    //            concludes, and it also EXPIRES ON ITS OWN, so an abandoned
+    //            camera cannot leave the arrow on.
+    private var holds: Set<TrackingHold> = []
+    private var punchHoldExpiry: Timer?
+    /// Whether iOS is currently being asked for continuous updates — i.e. whether
+    /// the rep is seeing the arrow because of us.
+    private(set) var isTracking = false
+
+    /// A `.punch` hold is a request for a fix, not a session, so it is bounded:
+    /// long enough for a cold GPS lock on a poor signal, short enough that a
+    /// punch the rep walked away from is not a leak.
+    private static let punchHoldSeconds: TimeInterval = 90
+
+    func startTracking(for hold: TrackingHold = .shift) {
         // Tata Tiscon reps reported battery drain — continuous tracking
         // is disabled for that tenant. The one-shot OneShotLocationProvider
         // used by lead-create / activity capture is unaffected.
         if ClientFeatures.isTataTiscon {
+            // Unchanged for this tenant: no hold is ever granted, and updates are
+            // stopped outright rather than through applyHolds(), so the refusal
+            // cannot depend on what the hold bookkeeping currently believes.
+            holds.removeAll()
+            punchHoldExpiry?.invalidate(); punchHoldExpiry = nil
+            isTracking = false
             locationManager.stopUpdatingLocation()
             return
         }
-        locationManager.startUpdatingLocation()
+        holds.insert(hold)
+        if hold == .punch { armPunchHoldExpiry() }
+        applyHolds()
     }
-    func stopTracking() { locationManager.stopUpdatingLocation() }
+
+    func stopTracking(for hold: TrackingHold = .shift) {
+        holds.remove(hold)
+        if hold == .punch { punchHoldExpiry?.invalidate(); punchHoldExpiry = nil }
+        applyHolds()
+    }
+
+    /// Every hold at once — for sign-out, which ends the session rather than one
+    /// reason for it. Without this the arrow stayed on past the sign-in screen.
+    func stopAllTracking() {
+        holds.removeAll()
+        punchHoldExpiry?.invalidate(); punchHoldExpiry = nil
+        applyHolds()
+    }
+
+    private func applyHolds() {
+        if holds.isEmpty {
+            guard isTracking else { return }
+            isTracking = false
+            locationManager.stopUpdatingLocation()
+            print("📍 [LocationTrackingService] no holds — stopped reading location")
+        } else {
+            // Re-asserted on every request rather than only on the transition: iOS
+            // can drop updates on its own (authorization revoked and restored), and
+            // the periodic refresh re-asserting the shift hold is what recovers a
+            // live shift's trail. `startUpdatingLocation()` is safe to repeat.
+            isTracking = true
+            locationManager.startUpdatingLocation()
+            // A rep on "approximate location" (iOS reduced accuracy) only ever
+            // sends km-scale fixes, which the live trail then drops — so the map
+            // looks empty and distance is wrong. The moment we start reading
+            // location, ask iOS for precise accuracy for this session.
+            requestPreciseAccuracyIfNeeded()
+        }
+    }
+
+    /// When location is authorized but only at REDUCED accuracy ("approximate
+    /// location"), ask iOS for temporary full accuracy — the system
+    /// "Allow Precise Location?" prompt, keyed to the Info.plist purpose string.
+    /// Granting it gives full-accuracy fixes for the rest of this app session; a
+    /// rep who wants it permanent flips Precise Location on in Settings. No-op
+    /// when already precise, when unauthorized, or for a tenant that doesn't track
+    /// continuously (nothing to make precise there). Routed to main because the
+    /// shared manager was created there and a punch hold can start off-main.
+    func requestPreciseAccuracyIfNeeded() {
+        guard !ClientFeatures.isTataTiscon else { return }
+        // The shared manager was created on main and a punch hold can start
+        // off-main, so hop to main before touching it or raising the prompt.
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in self?.requestPreciseAccuracyIfNeeded() }
+            return
+        }
+        switch locationManager.authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse: break
+        default: return
+        }
+        guard locationManager.accuracyAuthorization == .reducedAccuracy else {
+            refreshPreciseAuthorizedMirror()
+            return
+        }
+        locationManager.requestTemporaryFullAccuracyAuthorization(withPurposeKey: Self.fullAccuracyPurposeKey) { [weak self] _ in
+            // Whatever the rep chose, mirror the resulting accuracy for the UI and
+            // re-report the honest state so the dashboard reflects it immediately.
+            self?.refreshPreciseAuthorizedMirror()
+            self?.reportLocationStatus()
+        }
+    }
+
+    /// Republish `isPreciseAuthorizedPublished` from the live authorization, on main.
+    func refreshPreciseAuthorizedMirror() {
+        let precise = locationManager.accuracyAuthorization == .fullAccuracy
+        if Thread.isMainThread { self.isPreciseAuthorizedPublished = precise }
+        else { DispatchQueue.main.async { self.isPreciseAuthorizedPublished = precise } }
+    }
+
+    private func armPunchHoldExpiry() {
+        punchHoldExpiry?.invalidate()
+        punchHoldExpiry = nil
+        // Added to the MAIN run loop explicitly rather than via
+        // `Timer.scheduledTimer`, which attaches to the *calling* thread's run
+        // loop: a punch hold taken off the main thread would then get a timer that
+        // never fires, and a watchdog that silently never fires is the bug this
+        // whole change is about. `.common` so a scroll or drag cannot delay it.
+        let timer = Timer(timeInterval: Self.punchHoldSeconds, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            self.punchHoldExpiry = nil
+            print("📍 [LocationTrackingService] punch hold expired — the punch never concluded")
+            self.stopTracking(for: .punch)
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        punchHoldExpiry = timer
+    }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         self.lastLocation = locations.last
@@ -2381,6 +2526,11 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
     func refreshLocationGateState() {
         self.authorizationStatus = locationManager.authorizationStatus
         refreshServicesEnabled()
+        refreshPreciseAuthorizedMirror()
+        // Returning to the foreground on "approximate location": re-raise the
+        // precise prompt. iOS throttles a repeat request (it no-ops if it recently
+        // asked or the rep declined), so this never spams.
+        requestPreciseAccuracyIfNeeded()
     }
 
     /// Fire-and-forget honest report of the device's location state to
@@ -2409,7 +2559,11 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
         // instant the user answers the permission prompt or flips the setting.
         self.authorizationStatus = manager.authorizationStatus
         refreshServicesEnabled()
+        refreshPreciseAuthorizedMirror()
         reportLocationStatus()
+        // Just granted location (or the accuracy setting changed): if it landed on
+        // reduced accuracy, immediately ask for precise so tracking isn't km-scale.
+        requestPreciseAccuracyIfNeeded()
     }
 }
 
@@ -3301,19 +3455,33 @@ class KinematicRepository {
     // --- MY FORM SUBMISSIONS (field executive: view / edit / export own filled forms) ---
 
     /// The signed-in rep's OWN submitted forms, newest first (`GET /forms/submissions`). One page at a time.
+    /// Pass `templateId` to list a single form's reports (what "My Reports" does once a category is opened).
     /// Returns nil on any failure so the list can show an error state instead of crashing.
-    func getMyFormSubmissions(page: Int = 1, limit: Int = 20) async -> FormSubmissionPage? {
+    func getMyFormSubmissions(page: Int = 1, limit: Int = 20, templateId: String? = nil) async -> FormSubmissionPage? {
         do {
-            let res: ApiResponse<FormSubmissionPage>? = try await performRequest(
-                "/forms/submissions",
-                queryItems: [
-                    URLQueryItem(name: "page", value: String(max(1, page))),
-                    URLQueryItem(name: "limit", value: String(max(1, limit))),
-                ]
-            )
+            var items = [
+                URLQueryItem(name: "page", value: String(max(1, page))),
+                URLQueryItem(name: "limit", value: String(max(1, limit))),
+            ]
+            if let templateId = templateId, !templateId.isEmpty {
+                items.append(URLQueryItem(name: "template_id", value: templateId))
+            }
+            let res: ApiResponse<FormSubmissionPage>? = try await performRequest("/forms/submissions", queryItems: items)
             return res?.data
         } catch {
             print("⚠️ FETCH_MY_SUBMISSIONS_FAILED: \(error)")
+            return nil
+        }
+    }
+
+    /// The rep's own submissions folded by form (`GET /forms/submissions/groups`) — the categories
+    /// "My Reports" opens on. Nil on any failure, so the view falls back to the flat list.
+    func getMyFormSubmissionGroups() async -> FormSubmissionGroupsPayload? {
+        do {
+            let res: ApiResponse<FormSubmissionGroupsPayload>? = try await performRequest("/forms/submissions/groups")
+            return res?.data
+        } catch {
+            print("⚠️ FETCH_MY_SUBMISSION_GROUPS_FAILED: \(error)")
             return nil
         }
     }

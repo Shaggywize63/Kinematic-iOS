@@ -281,4 +281,62 @@ final class FormSubmissionLogicTests: XCTestCase {
         XCTAssertTrue(text.contains("4. Agreed?: Yes"), text)
         XCTAssertTrue(text.contains("3. Shelf photo: [1 photo]"), text)
     }
+
+    // MARK: - Categories ("My Reports" grouped by form)
+
+    /// A group decoded from the wire, so the tests exercise the real CodingKeys.
+    private func group(title: String?, count: Int?, last: String?) -> FormSubmissionGroup {
+        var obj: [String: Any] = ["template_id": "t1"]
+        if let title = title { obj["title"] = title }
+        if let count = count { obj["count"] = count }
+        if let last = last { obj["last_submitted_at"] = last }
+        let data = try! JSONSerialization.data(withJSONObject: obj)
+        return try! JSONDecoder().decode(FormSubmissionGroup.self, from: data)
+    }
+
+    func testGroupTitleFallsBackWhenTheFormHasNoTitle() {
+        XCTAssertEqual(FormSubmissionLogic.groupTitle(group(title: "Party Data Form", count: 3, last: nil)), "Party Data Form")
+        XCTAssertEqual(FormSubmissionLogic.groupTitle(group(title: "  ", count: 3, last: nil)), "Other forms")
+        XCTAssertEqual(FormSubmissionLogic.groupTitle(group(title: nil, count: nil, last: nil)), "Other forms")
+    }
+
+    func testGroupSubtitleCountsReportsAndTheLastDay() {
+        XCTAssertEqual(
+            FormSubmissionLogic.groupSubtitle(count: 12, lastSubmittedAt: "2026-11-02T10:00:00Z"),
+            "12 reports · last 02 Nov 2026"
+        )
+        // One report reads singular; no date drops the "last" clause.
+        XCTAssertEqual(FormSubmissionLogic.groupSubtitle(count: 1, lastSubmittedAt: nil), "1 report")
+        XCTAssertEqual(FormSubmissionLogic.groupSubtitle(count: 0, lastSubmittedAt: nil), "0 reports")
+        XCTAssertEqual(FormSubmissionLogic.groupSubtitle(count: -4, lastSubmittedAt: nil), "0 reports")
+    }
+
+    func testGroupSubtitleNeverQuotesACappedScanAsExact() {
+        XCTAssertEqual(
+            FormSubmissionLogic.groupSubtitle(count: 5000, lastSubmittedAt: "2026-11-02T10:00:00Z", approximate: true),
+            "5000+ reports · last 02 Nov 2026"
+        )
+        XCTAssertEqual(FormSubmissionLogic.groupSubtitle(count: 1, lastSubmittedAt: nil, approximate: true), "1+ reports")
+    }
+
+    func testGroupsPayloadDecodesLeniently() {
+        let json = """
+        { "data": [ { "template_id": "t1", "title": "Party Data Form", "count": 3, "last_submitted_at": "2026-11-02T10:00:00Z" },
+                    { "template_id": null, "count": 1 } ],
+          "total": 4, "has_more": false }
+        """
+        let payload = try! JSONDecoder().decode(FormSubmissionGroupsPayload.self, from: Data(json.utf8))
+        XCTAssertEqual(payload.data.count, 2)
+        XCTAssertEqual(payload.data[0].reports, 3)
+        XCTAssertEqual(payload.data[0].id, "t1")
+        XCTAssertNil(payload.data[1].title)
+        // A group with no id or title still has a stable row identity.
+        XCTAssertEqual(payload.data[1].id, "unknown")
+        XCTAssertEqual(payload.hasMore, false)
+
+        // An empty body must still decode — the view then falls back to the flat list.
+        let bare = try! JSONDecoder().decode(FormSubmissionGroupsPayload.self, from: Data("{\"data\":[]}".utf8))
+        XCTAssertTrue(bare.data.isEmpty)
+        XCTAssertNil(bare.hasMore)
+    }
 }

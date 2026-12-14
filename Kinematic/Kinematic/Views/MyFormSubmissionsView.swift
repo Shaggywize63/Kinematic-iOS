@@ -3,9 +3,17 @@
 //  Kinematic
 //
 //  "My Reports" — a field executive's own filled-form entries. Reached from the ad-hoc form picker
-//  (AdHocFormsView) toolbar. Lists every form the rep has submitted, each named by its backend reference (the
-//  "form number", e.g. SRPR2627-1) plus the day; opening one shows the answers and photos, lets the rep edit
-//  their own text / outlet, and exports a single report to the iOS share sheet.
+//  (AdHocFormsView) toolbar.
+//
+//  CATEGORISED BY FORM: the screen opens on one row per form the rep has submitted (name, how many reports,
+//  when last filed, from `GET /forms/submissions/groups`); opening a category lists that form's reports,
+//  each named by its backend reference (the "form number", e.g. SRPR2627-1) plus the day. A rep filling a
+//  party-data form, a collection advice and a travel remark sees three folders rather than one mixed stream.
+//  Opening a report shows the answers and photos, lets the rep edit their own text / outlet, and exports a
+//  single report to the iOS share sheet.
+//
+//  The categories degrade gracefully: if the groups call fails, or the rep has exactly one form, the flat
+//  list is shown directly (same screen, no extra tap) rather than an error.
 //
 //  All shapes + pure logic live in FormSubmissionModels.swift / FormSubmissionLogic.swift (unit-tested); this
 //  file is only presentation + the repository calls. No built-in CRM fields here, so no field-override gate.
@@ -14,9 +22,138 @@
 import SwiftUI
 import UIKit
 
-// MARK: - List
+// MARK: - Categories (one row per form)
 
 struct MyFormSubmissionsView: View {
+    @State private var groups: [FormSubmissionGroup] = []
+    @State private var approximate = false
+    @State private var isLoading = true
+    /// The groups call failed (or the server has no such route yet) — show the flat list instead.
+    @State private var groupsUnavailable = false
+
+    var body: some View {
+        Group {
+            if isLoading {
+                loadingState
+            } else if groupsUnavailable {
+                // Degrade to the plain, un-categorised list rather than to an error: the reports
+                // themselves are still readable.
+                FormSubmissionListView(templateId: nil, title: "My Reports", embedded: true)
+            } else if groups.isEmpty {
+                emptyState
+            } else if groups.count == 1, let only = groups.first {
+                // One form means one category — skip the folder and show its reports straight away.
+                FormSubmissionListView(templateId: only.templateId, title: FormSubmissionLogic.groupTitle(only), embedded: true)
+            } else {
+                categories
+            }
+        }
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .navigationTitle("My Reports")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { if isLoading { await reload() } }
+        .refreshable { await reload() }
+    }
+
+    private var loadingState: some View {
+        VStack(spacing: 12) {
+            ProgressView().tint(.red).scaleEffect(1.2)
+            Text("Loading your reports…").font(.footnote).foregroundColor(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "tray")
+                .font(.system(size: 52))
+                .foregroundColor(.secondary)
+            Text("No reports yet")
+                .font(.title3.bold())
+            Text("Forms you submit will show up here, grouped by form.")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 40)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var categories: some View {
+        ScrollView {
+            LazyVStack(spacing: 12) {
+                ForEach(groups) { g in
+                    NavigationLink(destination: FormSubmissionListView(templateId: g.templateId, title: FormSubmissionLogic.groupTitle(g), embedded: false)) {
+                        CategoryRow(group: g, approximate: approximate)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 16)
+        }
+    }
+
+    private func reload() async {
+        let result = await KinematicRepository.shared.getMyFormSubmissionGroups()
+        await MainActor.run {
+            isLoading = false
+            guard let result = result else {
+                groupsUnavailable = true
+                return
+            }
+            groupsUnavailable = false
+            groups = result.data
+            approximate = result.hasMore == true
+        }
+    }
+}
+
+private struct CategoryRow: View {
+    let group: FormSubmissionGroup
+    let approximate: Bool
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.red.opacity(0.1))
+                    .frame(width: 46, height: 46)
+                Image(systemName: "folder.fill")
+                    .font(.system(size: 19))
+                    .foregroundColor(.red)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(FormSubmissionLogic.groupTitle(group))
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                    .lineLimit(2)
+                Text(FormSubmissionLogic.groupSubtitle(count: group.reports, lastSubmittedAt: group.lastSubmittedAt, approximate: approximate))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+        }
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemGroupedBackground))
+        .cornerRadius(16)
+    }
+}
+
+// MARK: - List (one form's reports, or every report when `templateId` is nil)
+
+struct FormSubmissionListView: View {
+    /// The form to list; nil lists every form (the fallback when categories are unavailable).
+    let templateId: String?
+    let title: String
+    /// True when this view is already inside "My Reports" (it then sets no navigation title of its own).
+    let embedded: Bool
+
     @State private var items: [FormSubmissionSummary] = []
     @State private var page: Int = 1
     @State private var isLoading = true
@@ -37,10 +174,19 @@ struct MyFormSubmissionsView: View {
             }
         }
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
-        .navigationTitle("My Reports")
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(ListTitle(title: title, embedded: embedded))
         .task { if isLoading { await reload() } }
         .refreshable { await reload() }
+    }
+
+    /// The screen's own title — skipped when embedded, so "My Reports" stays in the bar.
+    private struct ListTitle: ViewModifier {
+        let title: String
+        let embedded: Bool
+        func body(content: Content) -> some View {
+            if embedded { content }
+            else { content.navigationTitle(title).navigationBarTitleDisplayMode(.inline) }
+        }
     }
 
     private var loadingState: some View {
@@ -92,7 +238,7 @@ struct MyFormSubmissionsView: View {
     }
 
     private func reload() async {
-        let result = await KinematicRepository.shared.getMyFormSubmissions(page: 1, limit: pageSize)
+        let result = await KinematicRepository.shared.getMyFormSubmissions(page: 1, limit: pageSize, templateId: templateId)
         await MainActor.run {
             isLoading = false
             if let result = result {
@@ -111,7 +257,7 @@ struct MyFormSubmissionsView: View {
         if isPaging || !canLoadMore { return }
         isPaging = true
         let next = page + 1
-        let result = await KinematicRepository.shared.getMyFormSubmissions(page: next, limit: pageSize)
+        let result = await KinematicRepository.shared.getMyFormSubmissions(page: next, limit: pageSize, templateId: templateId)
         await MainActor.run {
             isPaging = false
             guard let result = result else { canLoadMore = false; return }

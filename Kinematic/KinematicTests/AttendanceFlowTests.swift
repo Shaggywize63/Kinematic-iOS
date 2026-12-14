@@ -171,3 +171,41 @@ final class AttendanceFlowTests: XCTestCase {
         XCTAssertNil(vm.knownTransport)
     }
 }
+
+/// When the app may read the rep's position.
+///
+/// iOS shows the location arrow (the Dynamic Island on a phone that has one) for as long as the app holds an active
+/// location request, and it was showing permanently: tracking was switched on from several screens and only the
+/// Check-out button ever switched it off. The reasons are named holds now, and this is the rule for the long-lived
+/// one — the one a Home refresh decides.
+final class ShiftTrackingHoldTests: XCTestCase {
+
+    func testALiveShiftTakesTheHold() {
+        XCTAssertEqual(ShiftTracking.holdChange(forStatus: "present"), true)
+        XCTAssertEqual(ShiftTracking.holdChange(forStatus: "checked_in"), true)
+    }
+
+    func testAnEndedShiftGivesItBack() {
+        // The case that was missing entirely: a shift that ended anywhere but this phone's own Check-out button —
+        // an admin check-out, a new day — left iOS reading the rep's position with nothing to stop it.
+        XCTAssertEqual(ShiftTracking.holdChange(forStatus: "checked_out"), false)
+        XCTAssertEqual(ShiftTracking.holdChange(forStatus: "absent"), false)
+        XCTAssertEqual(ShiftTracking.holdChange(forStatus: "on_leave"), false)
+    }
+
+    func testNoRecordDecidesNothing() {
+        // The trap. `nil` is not evidence that the shift is over — it is also exactly what a FAILED Home read looks
+        // like. Releasing the hold on it would drop a live shift's trail every time the network hiccuped, so a
+        // refresh that learned nothing must leave the hold exactly as it found it.
+        XCTAssertNil(ShiftTracking.holdChange(forStatus: nil))
+        XCTAssertNil(ShiftTracking.holdChange(forStatus: ""))
+    }
+
+    func testTheTwoHoldsAreDistinct() {
+        // A punch hold must not be mistaken for a shift: releasing one may never release the other, which is what
+        // keeps a cancelled selfie from ending a live shift's tracking, and a live shift from keeping the arrow on
+        // after a punch is done.
+        XCTAssertNotEqual(TrackingHold.shift, TrackingHold.punch)
+        XCTAssertEqual(Set<TrackingHold>([.shift, .punch]).count, 2)
+    }
+}

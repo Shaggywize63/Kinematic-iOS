@@ -47,7 +47,7 @@ enum PaymentAllocation {
         PaymentInput(outlet_id: base.outlet_id, mode: base.mode, amount: base.amount, reference: base.reference,
                      cheque_bank: base.cheque_bank, cheque_date: base.cheque_date,
                      cheque_image_url: base.cheque_image_url, applied_to_invoices: payload.applied,
-                     gps: base.gps, auto_allocate: payload.autoAllocate)
+                     gps: base.gps, auto_allocate: payload.autoAllocate, distributor_id: base.distributor_id)
     }
 
     // MARK: - The amount
@@ -74,8 +74,10 @@ enum PaymentAllocation {
 
     /// The first problem that blocks submitting, or nil. A cheque payment needs its photo (the bank is optional).
     /// No network is needed to pass this.
-    static func validate(outletId: String?, amountText: String, mode: String, hasChequeImage: Bool) -> String? {
-        if (outletId ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Choose an outlet first" }
+    static func validate(outletId: String?, amountText: String, mode: String, hasChequeImage: Bool, dealer: Bool = false) -> String? {
+        if (outletId ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return dealer ? "Choose a dealer first" : "Choose an outlet first"
+        }
         if let problem = amountError(amountText) { return problem }
         if mode == "cheque" && !hasChequeImage { return "Cheque image is required" }
         return nil

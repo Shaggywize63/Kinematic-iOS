@@ -18,6 +18,12 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         }
     }
 
+    /// One line for a dropdown row: the native script first, the English name after it where they differ.
+    /// Never run through `L10n` — a language's own name must read the same whatever language the app is in.
+    var menuLabel: String {
+        self == .english ? nativeName : "\(nativeName) (\(englishName))"
+    }
+
     /// The name in English, shown beside the native one.
     var englishName: String {
         switch self {
@@ -121,43 +127,56 @@ extension View {
     }
 }
 
-/// The language picker, used by both settings screens. Each row shows the language in its own script.
+/// The language picker, used by both settings screens — a dropdown showing the current language, which
+/// opens to the three choices.
+///
+/// It was three stacked radio rows before. A dropdown is one row instead of three, which matters because
+/// both hosts put this inside a settings list where everything else around it is a single row, and it is
+/// the shape a picker is expected to take on iOS.
+///
+/// Each row is still written in its OWN script (`menuLabel`, via `Text(verbatim:)`, never `L10n`): someone
+/// who cannot read the language the app is currently in has to be able to find theirs.
 struct LanguagePicker: View {
     @ObservedObject private var appState = KiniAppState.shared
 
     var body: some View {
-        VStack(spacing: 8) {
-            ForEach(AppLanguage.allCases) { language in
-                let selected = appState.language == language
-                Button {
-                    appState.language = language
-                } label: {
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: language.nativeName)
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(.primary)
-                            if language != .english {
-                                Text(verbatim: language.englishName)
-                                    .font(.system(size: 12))
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                        Spacer()
-                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                            .foregroundColor(selected ? .red : .gray.opacity(0.5))
-                            .font(.system(size: 20))
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                    .background(selected ? Color.red.opacity(0.10) : Color(uiColor: .label).opacity(0.03))
-                    .cornerRadius(14)
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(selected ? Color.red.opacity(0.4) : Color.clear, lineWidth: 1))
+        Menu {
+            // A Picker inside the Menu gives the native dropdown behaviour, including the checkmark against
+            // whichever language is active — no need to draw selection state by hand.
+            Picker(selection: $appState.language) {
+                ForEach(AppLanguage.allCases) { language in
+                    Text(verbatim: language.menuLabel).tag(language)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: "\(language.englishName), \(language.nativeName)"))
-                .accessibilityAddTraits(selected ? .isSelected : [])
+            } label: {
+                EmptyView()
             }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "globe")
+                    .foregroundColor(.red)
+                    .font(.system(size: 15, weight: .medium))
+                Text(verbatim: appState.language.nativeName)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(.primary)
+                if appState.language != .english {
+                    Text(verbatim: appState.language.englishName)
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.secondary)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            // Label-derived so it sits correctly on the settings list AND on the dark card the field-force
+            // screen hosts this in.
+            .background(Color(uiColor: .label).opacity(0.03))
+            .cornerRadius(14)
+            .contentShape(Rectangle())
         }
+        .accessibilityLabel(Text(verbatim: "Language"))
+        .accessibilityValue(Text(verbatim: appState.language.menuLabel))
     }
 }

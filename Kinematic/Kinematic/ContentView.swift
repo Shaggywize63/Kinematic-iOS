@@ -366,7 +366,7 @@ struct MainTabView: View {
             // Auto-start tracking if session restored
             if appState.today?.isIn == true {
                 appState.startTrackingTimer()
-                LocationTrackingService.shared.startTracking()
+                LocationTrackingService.shared.startTracking(for: .shift)
             }
         }
     }
@@ -1565,7 +1565,12 @@ struct AttendanceView: View {
                 }
             }
         }.onReceive(timer) { _ in currentTime = Date() }
-        .onAppear { Task { await vm.refresh() }; LocationTrackingService.shared.startTracking() }
+        // Opening this screen is not a shift. It used to start continuous location
+        // updates unconditionally, and nothing but the Check-out button ever stopped
+        // them, so one look at Attendance while checked out left the location arrow
+        // on for good. The refresh below takes the shift hold when — and only when —
+        // today's record says the rep is actually checked in.
+        .onAppear { Task { await vm.refresh() } }
         .sheet(isPresented: $showHistory) {
             NavigationStack { AttendanceHistoryView() }
         }

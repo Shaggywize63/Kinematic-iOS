@@ -82,6 +82,26 @@ enum FormSubmissionLogic {
         return title.isEmpty ? "Form submission" : title
     }
 
+    // MARK: - Grouped by form ("My Reports" categories)
+
+    /// A category row's title: the form's own title, else a plain fallback (a submission whose
+    /// form was deleted still has to be reachable).
+    static func groupTitle(_ g: FormSubmissionGroup) -> String {
+        let t = (g.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? "Other forms" : t
+    }
+
+    /// A category row's second line: "12 reports · last 05 Dec 2026". `approximate` (the server's
+    /// `has_more`) turns the count into "12+ reports", so a capped scan never reads as exact.
+    /// The day is formatted by `FormRefDisplay`, so it is the same IST day the rows show.
+    static func groupSubtitle(count: Int, lastSubmittedAt: String?, approximate: Bool = false) -> String {
+        let n = max(0, count)
+        let plus = approximate ? "+" : ""
+        let reports = "\(n)\(plus) " + (n == 1 && !approximate ? "report" : "reports")
+        let day = FormRefDisplay.title(refNo: nil, submittedAt: lastSubmittedAt)
+        return day.isEmpty ? reports : "\(reports) · last \(day)"
+    }
+
     /// Count the photos across every answer plus the submission-level set (deduped by stored URL).
     static func photoCount(answers: [FormSubmissionAnswer]?, submissionPhotos: [SignedPhoto]?) -> Int {
         var urls = Set<String>()

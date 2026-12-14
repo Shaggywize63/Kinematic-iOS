@@ -413,6 +413,14 @@ enum ClientFeatures {
         let gate: Bool
         switch id {
         case "crm":               gate = hasCrm
+        // New Plant Visit — the merged customer → plant → people-met → product-form capture.
+        // It had NO case here, so it fell to `default: gate = true` and drew in EVERY tenant's
+        // side menu, including field-force-only clients with no CRM at all. Worse than clutter:
+        // the screen posts to `POST /crm/visit-intake`, which the backend gates with
+        // `requireModuleAccess('crm_accounts')`, so for anyone without that module the row opened
+        // a form that could only 403. Gate it on exactly what the server already enforces.
+        // (Android never had this problem: it surfaces the same screen as a tile inside CRM Home.)
+        case "plant_visit":       gate = hasCrm && hasModule("crm_accounts")
         case "planogram":         gate = isMoiSoi
         case "book_order":        gate = hasDistribution && hasModule("distribution_orders")
         case "dealer_order":      gate = hasDistribution && hasModule("distribution_orders")

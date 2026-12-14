@@ -78,6 +78,43 @@ struct FormSubmissionPage: Codable {
     let pagination: FormSubmissionPagination?
 }
 
+// MARK: - Grouped by form
+
+/// One form the rep has submitted at least once, with how many times and when last
+/// (`GET /forms/submissions/groups`). "My Reports" opens on these categories — a rep
+/// filling five different forms sees five folders rather than one mixed stream.
+struct FormSubmissionGroup: Codable, Identifiable, Hashable {
+    let templateId: String?
+    let title: String?
+    let count: Int?
+    let lastSubmittedAt: String?
+
+    /// Stable row identity: the form's id, or its title when the server sent no id.
+    var id: String { templateId ?? title ?? "unknown" }
+    /// How many reports this form holds (0 when the server omitted the count).
+    var reports: Int { count ?? 0 }
+
+    enum CodingKeys: String, CodingKey {
+        case title, count
+        case templateId = "template_id"
+        case lastSubmittedAt = "last_submitted_at"
+    }
+}
+
+/// `{ data: [...], total, has_more }` — the body the groups endpoint returns under `data`.
+/// `hasMore` is true when the server stopped counting at its scan cap, so the counts read
+/// as "at least": the list then says so rather than quoting an undercount as exact.
+struct FormSubmissionGroupsPayload: Codable {
+    let data: [FormSubmissionGroup]
+    let total: Int?
+    let hasMore: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case data, total
+        case hasMore = "has_more"
+    }
+}
+
 // MARK: - Detail
 
 /// A question's definition as joined onto a stored answer (`builder_questions`).

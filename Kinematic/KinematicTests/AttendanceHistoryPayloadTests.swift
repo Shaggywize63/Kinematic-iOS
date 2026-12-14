@@ -63,6 +63,30 @@ final class AttendanceHistoryPayloadTests: XCTestCase {
         XCTAssertEqual(record.status, "checked_in")
     }
 
+    /// BOTH selfie URLs decode, not just the check-in one.
+    ///
+    /// The history row renders a thumbnail for each, so if `checkout_selfie_url` stopped arriving the
+    /// check-out photo would silently vanish from the screen again — which is the bug this pins. The
+    /// server sends it: `getHistory` selects `*` and the shaper passes rows through untouched.
+    func testBothSelfieUrlsDecode() throws {
+        let json = """
+        [{"date":"2026-10-06","status":"checked_out",
+          "checkin_at":"2026-10-06T01:45:00Z","checkout_at":"2026-10-06T12:10:00Z",
+          "checkin_selfie_url":"https://example.test/in.jpg",
+          "checkout_selfie_url":"https://example.test/out.jpg"}]
+        """
+        let record = try XCTUnwrap(decode(json).records.first)
+        XCTAssertEqual(record.checkinSelfieUrl, "https://example.test/in.jpg")
+        XCTAssertEqual(record.checkoutSelfieUrl, "https://example.test/out.jpg")
+    }
+
+    /// A shift still open has no check-out photo yet, and that must read as absent rather than empty —
+    /// the row only draws a thumbnail when the URL is non-nil and non-blank.
+    func testAnOpenShiftHasNoCheckoutSelfie() throws {
+        let record = try XCTUnwrap(decode("[\(rowToday)]").records.first)
+        XCTAssertNil(record.checkoutSelfieUrl)
+    }
+
     /// The real response: the history sits inside the usual `{ success, data }` envelope.
     func testDecodesInsideTheApiResponseEnvelope() throws {
         let json = """

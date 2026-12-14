@@ -47,6 +47,17 @@ private struct LocationRequiredGate: ViewModifier {
     // Same shared instance KinematicApp injects into ContentView's environment.
     @EnvironmentObject private var location: LocationTrackingService
     @Environment(\.scenePhase) private var scenePhase
+    /// Dismissed for this session; it returns next launch if still reduced.
+    @State private var preciseNudgeDismissed = false
+
+    /// Location works, but only at reduced ("approximate") accuracy — fixes are
+    /// km-scale, so the trail drops them and the map looks empty. Not a hard block
+    /// (the rep can still work); a dismissible banner that offers the fix.
+    private var showPreciseNudge: Bool {
+        location.isLocationUsablePublished
+            && !location.isPreciseAuthorizedPublished
+            && !preciseNudgeDismissed
+    }
 
     func body(content: Content) -> some View {
         content
@@ -57,13 +68,77 @@ private struct LocationRequiredGate: ViewModifier {
                         .zIndex(40)
                 }
             }
+            .overlay(alignment: .top) {
+                if showPreciseNudge {
+                    PreciseLocationNudge(onDismiss: { preciseNudgeDismissed = true })
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .zIndex(39)
+                }
+            }
             .animation(.easeInOut(duration: 0.2), value: location.isLocationUsablePublished)
+            .animation(.easeInOut(duration: 0.2), value: showPreciseNudge)
             // Catch a master-switch toggle (or a Settings change) made while we
             // were backgrounded — no authorization delegate callback fires then.
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { location.refreshLocationGateState() }
             }
             .onAppear { location.refreshLocationGateState() }
+    }
+}
+
+// MARK: - Approximate-location nudge (non-blocking)
+
+/// A top banner shown when location is otherwise fine but the rep is on reduced
+/// ("approximate") accuracy. "Turn On Precise" re-raises iOS's precise-location
+/// prompt; "Settings" opens Settings for a permanent change.
+private struct PreciseLocationNudge: View {
+    @EnvironmentObject private var location: LocationTrackingService
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "location.magnifyingglass")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundColor(.white)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Approximate location is on")
+                    .font(Brand.Body.semiBold(14))
+                    .foregroundColor(.white)
+                Text("Your position can be off by kilometres and won’t show on the map. Turn on Precise Location.")
+                    .font(Brand.Body.regular(12))
+                    .foregroundColor(.white.opacity(0.85))
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 16) {
+                    Button("Turn On Precise") { location.requestPreciseAccuracyIfNeeded() }
+                        .font(Brand.Body.semiBold(13))
+                        .foregroundColor(.white)
+                    Button("Settings") { openSettings() }
+                        .font(Brand.Body.semiBold(13))
+                        .foregroundColor(.white.opacity(0.9))
+                }
+                .padding(.top, 4)
+            }
+            Spacer(minLength: 0)
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(.white.opacity(0.8))
+            }
+            .accessibilityLabel("Dismiss")
+        }
+        .padding(14)
+        .background(Brand.red.opacity(0.96))
+        .cornerRadius(14)
+        .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+    }
+
+    private func openSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url)
+        }
     }
 }
 

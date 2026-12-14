@@ -125,16 +125,40 @@ private struct AttendanceHistoryCard: View {
                 }
             }
             Spacer()
-            if let url = record.checkinSelfieUrl, !url.isEmpty {
-                SignedAsyncImage(urlString: url) { img in
-                    img.resizable().aspectRatio(contentMode: .fill)
-                } placeholder: { Color(uiColor: .tertiarySystemBackground) }
-                .frame(width: 44, height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
+            // BOTH selfies, the check-in and the check-out. Only the check-in was shown before, so a
+            // completed shift looked exactly like one still open, and the check-out photo the app had
+            // taken and uploaded was never visible anywhere.
+            HStack(spacing: 6) {
+                if let url = record.checkinSelfieUrl, !url.isEmpty {
+                    selfieThumb(url: url, isCheckin: true)
+                }
+                if let url = record.checkoutSelfieUrl, !url.isEmpty {
+                    selfieThumb(url: url, isCheckin: false)
+                }
             }
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 16).fill(Color(uiColor: .secondarySystemBackground)))
+    }
+
+    /// One selfie thumbnail, marked with the same arrow and colour the times above it use: green arrow-in
+    /// for the check-in, red arrow-out for the check-out. Two plain 44pt squares side by side would give a
+    /// rep no way to tell which photo is which, and on a day with only one of them no way to tell WHICH one
+    /// is missing. The badge is drawn over the corner so it costs no extra row height.
+    private func selfieThumb(url: String, isCheckin: Bool) -> some View {
+        SignedAsyncImage(urlString: url) { img in
+            img.resizable().aspectRatio(contentMode: .fill)
+        } placeholder: { Color(uiColor: .tertiarySystemBackground) }
+        .frame(width: 44, height: 44)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(alignment: .bottomTrailing) {
+            Image(systemName: isCheckin ? "arrow.right.circle.fill" : "arrow.left.circle.fill")
+                .font(.system(size: 12))
+                // Two-tone so the glyph stays legible over a dark photo.
+                .foregroundStyle(isCheckin ? Color.green : Color.red, Color(uiColor: .systemBackground))
+                .padding(2)
+        }
+        .accessibilityLabel(isCheckin ? "Check-in selfie" : "Check-out selfie")
     }
 
     private var dateBadge: some View {

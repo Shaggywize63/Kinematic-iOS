@@ -320,4 +320,49 @@ final class PaymentAllocationTests: XCTestCase {
         XCTAssertEqual(DistributionMoney.groupIndian("1234567"), "12,34,567")
         XCTAssertEqual(DistributionMoney.groupIndian("12345678901"), "12,34,56,78,901")
     }
+
+    // MARK: - Dealer-direct collections (no outlet; the dealer pays)
+
+    func testDealerPaymentSendsTheDealerAndNoOutlet() throws {
+        let dealer = PaymentInput(outlet_id: nil, mode: "cash", amount: 500, reference: nil, cheque_bank: nil,
+                                  cheque_date: nil, cheque_image_url: nil, applied_to_invoices: nil, gps: nil,
+                                  distributor_id: "d-9")
+        let sent = try body(PaymentAllocation.applyTo(dealer, payload: PaymentAllocation.payload(choice: .onAccount)))
+        XCTAssertEqual(sent["distributor_id"] as? String, "d-9")
+        XCTAssertNil(sent["outlet_id"])
+        XCTAssertEqual(sent["auto_allocate"] as? Bool, false)
+    }
+
+    func testOutletPaymentSendsNoDealerKey() throws {
+        let sent = try body(PaymentAllocation.applyTo(base, payload: PaymentAllocation.payload(choice: .autoAllocate)))
+        XCTAssertEqual(sent["outlet_id"] as? String, "o-1")
+        XCTAssertNil(sent["distributor_id"])
+    }
+
+    func testPaymentsQueuedByOlderBuildsStillDecode() throws {
+        let legacy = #"{"outlet_id":"o-1","mode":"cash","amount":10}"#.data(using: .utf8)!
+        let input = try JSONDecoder().decode(PaymentInput.self, from: legacy)
+        XCTAssertEqual(input.outlet_id, "o-1")
+        XCTAssertNil(input.distributor_id)
+    }
+
+    func testMissingPartyMessageNamesADealerInDealerMode() {
+        XCTAssertEqual(PaymentAllocation.validate(outletId: "", amountText: "100", mode: "cash", hasChequeImage: false, dealer: true),
+                       "Choose a dealer first")
+        XCTAssertEqual(PaymentAllocation.validate(outletId: "", amountText: "100", mode: "cash", hasChequeImage: false),
+                       "Choose an outlet first")
+    }
+
+    func testDealerPickerFiltersOnEveryWordOfNameOrCode() {
+        let dealers = [
+            DistributorLite(id: "d-1", name: "Chtmn- Raitha Bandhu Traders (6L) R", code: "RAJU-042"),
+            DistributorLite(id: "d-2", name: "Kaiwara- Chowdeshwari Devi Agro Traders", code: "RAJU-053"),
+            DistributorLite(id: "d-3", name: nil, code: "TLY-1A2B"),
+        ]
+        XCTAssertEqual(DealerPickerLogic.filter(dealers, query: "  ").map(\.id), ["d-1", "d-2", "d-3"])
+        XCTAssertEqual(DealerPickerLogic.filter(dealers, query: "traders raju-053").map(\.id), ["d-2"])
+        XCTAssertEqual(DealerPickerLogic.filter(dealers, query: "tly").map(\.id), ["d-3"])
+        XCTAssertTrue(DealerPickerLogic.filter(dealers, query: "nobody").isEmpty)
+        XCTAssertEqual(DealerPickerLogic.displayName(dealers[2]), "TLY-1A2B")
+    }
 }
