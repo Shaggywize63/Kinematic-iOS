@@ -40,6 +40,13 @@ struct LeadCreateView: View {
     /// add/remove editor (mirrors the web AlternateMobiles chip list).
     /// Persisted to the `alternate_mobiles` text[] column.
     @State private var alternateMobiles: [String] = []
+    /// Free-text tags (full replace on save — an empty list sends no key on
+    /// create, since there is nothing to clear on a brand-new lead).
+    @State private var tags: [String] = []
+    /// When to next follow up with this lead. Off by default — most leads
+    /// aren't given one at capture time.
+    @State private var hasFollowUp = false
+    @State private var nextFollowUpAt: Date = Date().addingTimeInterval(86400)
     @State private var source = "web"
     // Source picker — backed by /api/v1/crm/lead-sources (now scoped
     // by client_id so Tata reps only see Tata sources like Site Visit).
@@ -641,6 +648,8 @@ struct LeadCreateView: View {
         dataConsentRow
         // Admin-defined custom fields for this user's hierarchy role.
         CustomFieldsSection(model: customFields, excludingKeys: genericCustomFieldExclusions)
+        tagsRow
+        followUpRow
         scheduleVisitRow
         productLinesRow
         locationRow
@@ -683,6 +692,8 @@ struct LeadCreateView: View {
         add("__b2c_details", nil, AnyView(Group { if isB2C { b2cDetailsSection } }))
         add("location", nil, AnyView(locationRow))
         add("data_consent", nil, AnyView(dataConsentRow))
+        add("tags", nil, AnyView(tagsRow))
+        add("next_follow_up_at", nil, AnyView(followUpRow))
         add("__schedule_visit", nil, AnyView(scheduleVisitRow))
         add("__product_lines", nil, AnyView(productLinesRow))
         add("__site_visit", nil, AnyView(siteVisitRow))
@@ -1465,6 +1476,70 @@ struct LeadCreateView: View {
         }
     }
 
+    /// Tags — free-text labels (`tags` text[] column), gated + relabelled like every other built-in
+    /// field. Deferred until the overrides have loaded so a tenant that hid this never flashes it.
+    @ViewBuilder private var tagsRow: some View {
+        if fieldOverrides.didLoad && !fieldOverrides.isHidden("tags", isB2C: isB2C) {
+            Section {
+                tagsEditor(
+                    label: fieldOverrides.labelFor("tags", defaultLabel: "Tags", isB2C: isB2C),
+                    required: fieldOverrides.requiredFor("tags", defaultRequired: false, isB2C: isB2C)
+                )
+            }
+        }
+    }
+
+    /// Next follow-up — when the rep should next touch this lead (`next_follow_up_at`). A built-in field
+    /// like any other: gated, relabelled, deferred until the overrides have loaded. Off by default; the
+    /// DatePicker only appears (and only then is a value sent) once the rep turns it on.
+    @ViewBuilder private var followUpRow: some View {
+        if fieldOverrides.didLoad && !fieldOverrides.isHidden("next_follow_up_at", isB2C: isB2C) {
+            Section {
+                Toggle(fieldOverrides.labelFor("next_follow_up_at", defaultLabel: "Set a follow-up date", isB2C: isB2C), isOn: $hasFollowUp.animation())
+                if hasFollowUp {
+                    DatePicker("Follow-up date", selection: $nextFollowUpAt, in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                }
+            }
+        }
+    }
+
+    /// Multi-value editor for `tags`: a header row carrying the (override-aware) label + an "Add tag"
+    /// button, then one text field per tag with a remove button. Mirrors `alternateNumbersEditor`.
+    @ViewBuilder
+    private func tagsEditor(label: String, required: Bool) -> some View {
+        HStack {
+            Text(label + (required ? " *" : ""))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(.secondary)
+            Spacer()
+            Button {
+                tags.append("")
+            } label: {
+                Label("Add tag", systemImage: "plus.circle.fill")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .buttonStyle(.borderless)
+        }
+        ForEach(tags.indices, id: \.self) { idx in
+            HStack(spacing: 8) {
+                TextField("Tag", text: Binding(
+                    get: { idx < tags.count ? tags[idx] : "" },
+                    set: { raw in
+                        guard idx < tags.count else { return }
+                        tags[idx] = raw
+                    }
+                ))
+                Button(role: .destructive) {
+                    guard idx < tags.count else { return }
+                    tags.remove(at: idx)
+                } label: {
+                    Image(systemName: "minus.circle.fill").foregroundColor(Brand.red)
+                }
+                .buttonStyle(.borderless)
+            }
+        }
+    }
+
     /// Whether the Owner picker is on the form (and so whether an owner may be sent): the long-standing gates
     /// plus `lead_form.owner_assignment` — a non-admin of an admin-only client gets neither.
     private var ownerPickerAllowed: Bool {
@@ -1537,6 +1612,17 @@ struct LeadCreateView: View {
         // rep above. Old string-source path silently dropped on the
         // server; this is the canonical column.
         if !sourceId.isEmpty { body["source_id"] = sourceId }
+        // tags — trimmed, non-empty tags only; omit the key when the list is empty (nothing to clear on a
+        // brand-new lead). Honours the admin's hide flag like every other built-in field.
+        if !fieldOverrides.isHidden("tags", isB2C: isB2C) {
+            let cleanTags = tags.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            if !cleanTags.isEmpty { body["tags"] = cleanTags }
+        }
+        // next_follow_up_at — only sent while the rep has the toggle on; ISO 8601 so the backend's SLA /
+        // reminder job can parse it directly.
+        if !fieldOverrides.isHidden("next_follow_up_at", isB2C: isB2C) && hasFollowUp {
+            body["next_follow_up_at"] = ScheduleVisitRules.iso(nextFollowUpAt)
+        }
         if !isB2C {
             if !fieldOverrides.isHidden("company",  isB2C: false) { put("company",  company,  into: &body) }
             if !fieldOverrides.isHidden("title",    isB2C: false) { put("title",    title,    into: &body) }

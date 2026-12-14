@@ -30,6 +30,12 @@ final class LeadModelTests: XCTestCase {
       "assigned_to": "user-9",
       "created_by": "user-1",
       "tags": ["hot", "north"],
+      "next_follow_up_at": "2026-01-10T09:00:00Z",
+      "ghost_risk_score": 72,
+      "ghost_risk_reason": "No reply in 9 days",
+      "ghost_risk_updated_at": "2026-01-03T06:00:00Z",
+      "last_contacted_at": "2026-01-01T10:00:00Z",
+      "first_response_at": "2026-01-01T11:00:00Z",
       "custom_fields": {"budget": "500000", "vip": true},
       "notes": "Follow up next week",
       "is_b2c": false,
@@ -67,6 +73,24 @@ final class LeadModelTests: XCTestCase {
         XCTAssertEqual(lead.tags?.count, 2)
         XCTAssertEqual(lead.alternateMobiles?.count, 2)
         XCTAssertEqual(lead.alternateMobiles?.first, "+919000000001")
+        // Phase A: follow-up tracking, ghost-risk prediction, informational timestamps.
+        XCTAssertEqual(lead.nextFollowUpAt, "2026-01-10T09:00:00Z")
+        XCTAssertEqual(lead.ghostRiskScore, 72)
+        XCTAssertEqual(lead.ghostRiskReason, "No reply in 9 days")
+        XCTAssertEqual(lead.ghostRiskUpdatedAt, "2026-01-03T06:00:00Z")
+        XCTAssertEqual(lead.lastContactedAt, "2026-01-01T10:00:00Z")
+        XCTAssertEqual(lead.firstResponseAt, "2026-01-01T11:00:00Z")
+    }
+
+    func testGhostRiskAndFollowUpFieldsDecodeAbsentAsNil() throws {
+        let bare = try TestFixtures.lead(json: #"{"id":"x"}"#)
+        XCTAssertNil(bare.nextFollowUpAt)
+        XCTAssertNil(bare.tags)
+        XCTAssertNil(bare.ghostRiskScore)
+        XCTAssertNil(bare.ghostRiskReason)
+        XCTAssertNil(bare.ghostRiskUpdatedAt)
+        XCTAssertNil(bare.lastContactedAt)
+        XCTAssertNil(bare.firstResponseAt)
     }
 
     func testDecodeCustomFieldsPreservesTypes() throws {

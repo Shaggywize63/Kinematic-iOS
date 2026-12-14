@@ -35,6 +35,9 @@ struct CRMSettingsView: View {
                 NavigationLink("Pipelines") { PipelineView() }
                 NavigationLink("Email templates") { EmailTemplatesView() }
                 NavigationLink("Reports") { ReportsView() }
+                // Phase 5 of the integrations plan — mobile parity for the web
+                // dashboard's Settings → Integrations → Productivity & SSO cards.
+                NavigationLink("Productivity & Email") { ProductivityIntegrationsView() }
             }
             Section("Advanced") {
                 Label("Assignment rules", systemImage: "person.crop.circle.badge.questionmark")

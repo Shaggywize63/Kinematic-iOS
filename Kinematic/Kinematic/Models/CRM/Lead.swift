@@ -59,6 +59,19 @@ struct Lead: Codable, Identifiable, Hashable {
     let lastActivityAt: String?
     let nextFollowUpAt: String?
     let tags: [String]?
+    /// Cold-lead / ghosting-risk prediction (Module 3). `ghostRiskScore` is
+    /// 0-100, kept fresh by a periodic backend sweep
+    /// (`coldLeadRisk.service.ts`); `ghostRiskReason` is the model's short
+    /// explanation, `ghostRiskUpdatedAt` when it was last computed. All nil
+    /// until the sweep has scored this lead.
+    let ghostRiskScore: Int?
+    let ghostRiskReason: String?
+    let ghostRiskUpdatedAt: String?
+    /// Informational timestamps surfaced on the lead detail screen.
+    /// `lastContactedAt` — the most recent outbound touch; `firstResponseAt`
+    /// — when the lead first replied (drives the first-response SLA).
+    let lastContactedAt: String?
+    let firstResponseAt: String?
     let customFields: [String: AnyCodable]?
     let notes: String?
     /// Lead photo (uploaded on capture where the tenant supports it).
@@ -148,6 +161,11 @@ struct Lead: Codable, Identifiable, Hashable {
         case lastActivityAt = "last_activity_at"
         case nextFollowUpAt = "next_follow_up_at"
         case tags
+        case ghostRiskScore = "ghost_risk_score"
+        case ghostRiskReason = "ghost_risk_reason"
+        case ghostRiskUpdatedAt = "ghost_risk_updated_at"
+        case lastContactedAt = "last_contacted_at"
+        case firstResponseAt = "first_response_at"
         case customFields = "custom_fields"
         case notes
         case photoUrl = "photo_url"

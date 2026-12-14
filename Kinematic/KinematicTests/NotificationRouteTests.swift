@@ -18,7 +18,10 @@ final class NotificationRouteTests: XCTestCase {
 
     func testEveryLeadNotificationOpensTheLead() {
         for kind in ["lead_assigned", "new_lead", "lead_pending_approval", "lead_approval_decided",
-                     "lead_from_google_ads", "conversation_ready", "crm_lead_stagnant", "crm_lead_escalation"] {
+                     "lead_from_google_ads", "conversation_ready", "crm_lead_stagnant", "crm_lead_escalation",
+                     // Phase A: the first-response SLA breach — matched by the generic `crm_lead_` prefix,
+                     // same as every other crm_lead_* kind above.
+                     "crm_lead_first_response_overdue"] {
             XCTAssertEqual(route(["kind": kind, "lead_id": "L1"]), .lead("L1"), kind)
         }
     }
@@ -145,9 +148,18 @@ final class NotificationRouteTests: XCTestCase {
     }
 
     func testKindsWithNoMobileScreenResolveToNothing() {
-        for kind in ["route_deviation", "security_alert", "location_off", "kini_reminder", "finance_invoice_due"] {
+        for kind in ["route_deviation", "security_alert", "location_off", "finance_invoice_due"] {
             XCTAssertNil(route(["kind": kind, "outlet_id": "O1"]), kind)
         }
+    }
+
+    /// `kini_reminder` used to be a dead end (`noScreen`): tapping it did nothing even though it
+    /// carries the lead/deal it is about. It now falls through to the same generic fallback every
+    /// other unrecognised kind uses.
+    func testKiniReminderOpensWhicheverIdItCarries() {
+        XCTAssertEqual(route(["kind": "kini_reminder", "lead_id": "L1"]), .lead("L1"))
+        XCTAssertEqual(route(["kind": "kini_reminder", "deal_id": "D1"]), .deal("D1"))
+        XCTAssertNil(route(["kind": "kini_reminder"]))
     }
 
     // MARK: older servers / rows
