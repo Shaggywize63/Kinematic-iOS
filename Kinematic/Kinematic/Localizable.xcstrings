@@ -33664,6 +33664,102 @@
           }
         }
       }
+    },
+    "Tags": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "टैग्स"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಟ್ಯಾಗ್‌ಗಳು"
+          }
+        }
+      }
+    },
+    "Add tag": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "टैग जोड़ें"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಟ್ಯಾಗ್ ಸೇರಿಸಿ"
+          }
+        }
+      }
+    },
+    "Tag": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "टैग"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಟ್ಯಾಗ್"
+          }
+        }
+      }
+    },
+    "Set a follow-up date": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "फ़ॉलो-अप की तारीख सेट करें"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಫಾಲೋ-ಅಪ್ ದಿನಾಂಕ ಹೊಂದಿಸಿ"
+          }
+        }
+      }
+    },
+    "Next follow-up:": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अगला फ़ॉलो-अप:"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಮುಂದಿನ ಫಾಲೋ-ಅಪ್:"
+          }
+        }
+      }
+    },
+    "Tags & Follow-up": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "टैग और फ़ॉलो-अप"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಟ್ಯಾಗ್‌ಗಳು ಮತ್ತು ಫಾಲೋ-ಅಪ್"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

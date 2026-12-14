@@ -75,9 +75,13 @@ enum NotificationRoute {
     private static let dealKinds: Set<String> = [
         "deal_assigned", "deal_won", "deal_lost", "deal_stage_changed",
     ]
-    /// Kinds that have no mobile screen of their own.
+    /// Kinds that have no mobile screen of their own. `kini_reminder` used
+    /// to be here (a dead end — tapping it did nothing) until it was moved
+    /// to the generic `lead_id`/`deal_id` fallback below: it carries either
+    /// id depending on what it is reminding about, so it opens that record
+    /// like every other kind the switch below doesn't recognise.
     private static let noScreen: Set<String> = [
-        "route_deviation", "security_alert", "location_off", "kini_reminder", "finance_invoice_due",
+        "route_deviation", "security_alert", "location_off", "finance_invoice_due",
     ]
 
     /// Does an expense notification open the claim in the editor? Only the decision on a claim that was REJECTED
@@ -164,9 +168,10 @@ enum NotificationRoute {
                 if let c = claimId { return .expenseClaim(c, edit: opensExpenseEditor(kind: kind, decision: nz(data["decision"]))) }
                 return nil
             }
-            // route_deviation, security_alert, location_off, kini_reminder, finance_invoice_due have
-            // no mobile screen of their own. Anything else (incl. `general`) still opens its lead /
-            // deal when it carries one.
+            // route_deviation, security_alert, location_off, finance_invoice_due have no mobile
+            // screen of their own. Anything else (incl. `general` and `kini_reminder`, which carries
+            // whichever of lead_id/deal_id the reminder is about) still opens its lead / deal when it
+            // carries one.
             if noScreen.contains(kind) { return nil }
             return byId(leadId, dealId)
         }

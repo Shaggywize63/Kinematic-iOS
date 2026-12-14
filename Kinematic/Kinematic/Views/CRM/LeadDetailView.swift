@@ -424,6 +424,17 @@ struct LeadDetailView: View {
 
     // MARK: - Header
 
+    /// Parses both fractional-second and plain internet-datetime ISO strings (the backend sends either),
+    /// falling back to nil so a stray format never crashes the detail screen — the row is simply skipped.
+    private static func parseFollowUpISO(_ iso: String) -> Date? {
+        let frac = ISO8601DateFormatter()
+        frac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = frac.date(from: iso) { return d }
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        return plain.date(from: iso)
+    }
+
     private func headerCard(lead: Lead) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -432,6 +443,13 @@ struct LeadDetailView: View {
                 // The client's own name for the lead type ("Dealer" / "Farmers"); B2B / B2C otherwise.
                 badge(fieldOverrides.leadForm.segmentName(isB2C: lead.isB2c == true))
                 ScoreBadge(score: lead.score ?? 0)
+                // Ghost-risk prediction (Module 3) — a NEW built-in field on mobile, so it is gated
+                // exactly like every other one: deferred until the overrides load, dropped when the
+                // admin hid it, and shown only once the backend has actually scored this lead.
+                if fieldOverrides.didLoad, !fieldOverrides.isHidden("ghost_risk_score", isB2C: lead.isB2c == true),
+                   let risk = lead.ghostRiskScore {
+                    GhostRiskBadge(score: risk, reason: lead.ghostRiskReason)
+                }
             }
             // Lead serial number (connected-B2B / Spark leads only ever carry one): the unique, human-readable id
             // (SR/LD/2627-12) that maps the form back to this lead.
@@ -495,6 +513,39 @@ struct LeadDetailView: View {
                     )
                     if WhatsAppHelper.canOpen(phone: phone) {
                         WhatsAppButton(phone: phone, prefillText: prefill, compact: false)
+                    }
+                }
+            }
+            // Next follow-up (`next_follow_up_at`) — when the rep should next touch this lead. Deferred,
+            // gated and relabelled like every other built-in field; nothing is shown when unset.
+            if fieldOverrides.didLoad, !fieldOverrides.isHidden("next_follow_up_at", isB2C: lead.isB2c == true),
+               let iso = lead.nextFollowUpAt, let date = LeadDetailView.parseFollowUpISO(iso) {
+                HStack(spacing: 6) {
+                    Image(systemName: "calendar.badge.clock").font(.caption).foregroundColor(.secondary)
+                    Text(fieldOverrides.labelFor("next_follow_up_at", defaultLabel: "Next follow-up", isB2C: lead.isB2c == true) + ":")
+                        .font(.caption).foregroundColor(.secondary)
+                    Text(date, style: .date)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(date < Date() ? Brand.red : .primary)
+                }
+            }
+            // Tags — free-text labels. Deferred, gated and relabelled like every other built-in field;
+            // nothing is shown for a lead with no tags.
+            if fieldOverrides.didLoad, !fieldOverrides.isHidden("tags", isB2C: lead.isB2c == true),
+               let leadTags = lead.tags, !leadTags.isEmpty {
+                HStack {
+                    Image(systemName: "tag.fill").font(.caption).foregroundColor(.secondary)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(leadTags, id: \.self) { tag in
+                                Text(tag)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .padding(.horizontal, 8).padding(.vertical, 3)
+                                    .background(Color.secondary.opacity(0.12))
+                                    .foregroundColor(.secondary)
+                                    .cornerRadius(6)
+                            }
+                        }
                     }
                 }
             }
@@ -1708,6 +1759,9 @@ struct LeadDetailView: View {
                 }
                 if let created = lead.createdAt { profileRow("Created", value: formatDate(created)) }
                 if let updated = lead.updatedAt { profileRow("Updated", value: formatDate(updated)) }
+                // Informational only — same RECORD card as Created/Updated above, same ungated treatment.
+                if let lastContacted = lead.lastContactedAt { profileRow("Last contacted", value: formatDate(lastContacted)) }
+                if let firstResponse = lead.firstResponseAt { profileRow("First response", value: formatDate(firstResponse)) }
             }
         }
     }
