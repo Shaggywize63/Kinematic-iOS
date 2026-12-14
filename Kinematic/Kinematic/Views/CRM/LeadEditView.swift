@@ -19,6 +19,13 @@ struct LeadEditView: View {
     /// `lead.alternateMobiles`. Multi-value add/remove editor, gated on
     /// the same override contract as every other built-in field.
     @State private var alternateMobiles: [String]
+    /// Free-text tags — full replace on save (an empty list clears all tags).
+    @State private var tags: [String]
+    /// When to next follow up with this lead. `hasFollowUp` seeds from
+    /// whether the lead already carries one; turning it off sends an
+    /// explicit null on save, which cancels the linked reminder server-side.
+    @State private var hasFollowUp: Bool
+    @State private var nextFollowUpAt: Date
     @State private var status: String
     /// Spark & Ray lead type; nil = None. Seeded from `lead.leadType`; only sent when changed.
     @State private var leadType: LeadType?
@@ -99,6 +106,10 @@ struct LeadEditView: View {
         _email = State(initialValue: lead.email ?? "")
         _phone = State(initialValue: lead.phone ?? "")
         _alternateMobiles = State(initialValue: lead.alternateMobiles ?? [])
+        _tags = State(initialValue: lead.tags ?? [])
+        let followUpDate = LeadEditView.parseISO(lead.nextFollowUpAt)
+        _hasFollowUp = State(initialValue: followUpDate != nil)
+        _nextFollowUpAt = State(initialValue: followUpDate ?? Date().addingTimeInterval(86400))
         _status = State(initialValue: lead.status ?? "new")
         _leadType = State(initialValue: LeadType(raw: lead.leadType))
         _sourceId = State(initialValue: lead.source ?? "")
@@ -128,6 +139,19 @@ struct LeadEditView: View {
     /// Tata Tiscon is consumer-only — never offer the B2B option. Forced
     /// `isB2C = true` on appear so existing records stay consistent.
     /// (`isTata` is declared higher up alongside the @State fields.)
+
+    /// Parses both fractional-second and plain internet-datetime ISO strings (mirrors
+    /// `MarketingVisitDate`), falling back to nil on anything unreadable so a stray server
+    /// format never crashes the form — the toggle just starts off.
+    private static func parseISO(_ iso: String?) -> Date? {
+        guard let iso, !iso.isEmpty else { return nil }
+        let frac = ISO8601DateFormatter()
+        frac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = frac.date(from: iso) { return d }
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        return plain.date(from: iso)
+    }
 
     var body: some View {
         NavigationStack {
@@ -447,6 +471,25 @@ struct LeadEditView: View {
                     }
                 }
 
+                // ── Tags & follow-up ──────────────────────────────
+                // Both built-in fields — deferred, gated and relabelled like every row above.
+                if fieldOverrides.didLoad && (!fieldOverrides.isHidden("tags", isB2C: isB2C) || !fieldOverrides.isHidden("next_follow_up_at", isB2C: isB2C)) {
+                    Section("Tags & Follow-up") {
+                        if !fieldOverrides.isHidden("tags", isB2C: isB2C) {
+                            tagsEditor(
+                                label: fieldOverrides.labelFor("tags", defaultLabel: "Tags", isB2C: isB2C),
+                                required: fieldOverrides.requiredFor("tags", defaultRequired: false, isB2C: isB2C)
+                            )
+                        }
+                        if !fieldOverrides.isHidden("next_follow_up_at", isB2C: isB2C) {
+                            Toggle(fieldOverrides.labelFor("next_follow_up_at", defaultLabel: "Set a follow-up date", isB2C: isB2C), isOn: $hasFollowUp.animation())
+                            if hasFollowUp {
+                                DatePicker("Follow-up date", selection: $nextFollowUpAt, displayedComponents: [.date, .hourAndMinute])
+                            }
+                        }
+                    }
+                }
+
                 // ── Notes ──────────────────────────────────────────
                 Section("Notes") {
                     TextField("Internal notes", text: $notes, axis: .vertical)
@@ -600,6 +643,43 @@ struct LeadEditView: View {
         }
     }
 
+    /// Multi-value editor for `tags`: a header row carrying the (override-aware) label + an "Add tag"
+    /// button, then one text field per tag with a remove button. Mirrors `alternateNumbersEditor`.
+    @ViewBuilder
+    private func tagsEditor(label: String, required: Bool) -> some View {
+        HStack {
+            Text(label + (required ? " *" : ""))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(.secondary)
+            Spacer()
+            Button {
+                tags.append("")
+            } label: {
+                Label("Add tag", systemImage: "plus.circle.fill")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .buttonStyle(.borderless)
+        }
+        ForEach(tags.indices, id: \.self) { idx in
+            HStack(spacing: 8) {
+                TextField("Tag", text: Binding(
+                    get: { idx < tags.count ? tags[idx] : "" },
+                    set: { raw in
+                        guard idx < tags.count else { return }
+                        tags[idx] = raw
+                    }
+                ))
+                Button(role: .destructive) {
+                    guard idx < tags.count else { return }
+                    tags.remove(at: idx)
+                } label: {
+                    Image(systemName: "minus.circle.fill").foregroundColor(Brand.red)
+                }
+                .buttonStyle(.borderless)
+            }
+        }
+    }
+
     private func loadPickerOptions() async {
         // Fire all six lookups in parallel — they're independent and
         // the form is usable without any of them while they load.
@@ -679,6 +759,16 @@ struct LeadEditView: View {
         ]
         // lead_type: omitted when untouched, the new value when changed, explicit null when set back to None.
         body.merge(LeadNumberAndType.editFields(original: lead.leadType, selection: leadType, shown: showsLeadType)) { _, new in new }
+        // tags — full replace, like alternate_mobiles: an empty list clears every tag. Omitted entirely
+        // when the admin hid the field, so a hidden row can never silently wipe the lead's tags.
+        if !fieldOverrides.isHidden("tags", isB2C: isB2C) {
+            body["tags"] = tags.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        }
+        // next_follow_up_at — the ISO value while the toggle is on, explicit null (cancelling the linked
+        // reminder server-side) when the rep turns it off. Omitted when the admin hid the field.
+        if !fieldOverrides.isHidden("next_follow_up_at", isB2C: isB2C) {
+            body["next_follow_up_at"] = hasFollowUp ? ScheduleVisitRules.iso(nextFollowUpAt) : NSNull()
+        }
         // Spark & Ray: a picked address moves the pin with it.
         if let c = LeadAddressCoordinates.pickedOverride(isSpark: isSparkClient, picked: pickedAddressCoordinate) {
             body["latitude"] = c.latitude
