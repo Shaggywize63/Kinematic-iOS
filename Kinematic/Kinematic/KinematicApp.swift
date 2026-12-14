@@ -4558,6 +4558,10 @@ struct KinematicApp: App {
                         // The attendance rules (selfie / travel question / offline check-in): asked again at most every
                         // few minutes; a failure keeps what is held.
                         Task { await AttendanceRulesStore.shared.refresh() }
+                        // Whether this login has an employment record behind it. Asked again here because HR may have
+                        // linked it while the app was suspended, and iOS suspends for days — without this the My HRMS
+                        // row stays hidden until a genuine cold start. Throttled, and free for anyone already linked.
+                        HrmsLinkStore.shared.refreshIfStale()
                         // Same VPN-on-resume check. A rep can leave
                         // the app, enable a VPN, then return — the
                         // scene-phase callback is the only place we

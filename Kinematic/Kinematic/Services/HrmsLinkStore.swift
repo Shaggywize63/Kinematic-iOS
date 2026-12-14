@@ -76,6 +76,36 @@ enum HrmsLink {
     }
 }
 
+/// When a settled answer is worth asking about again. Mirrors `AttendanceRulesRefresh`, deliberately: this app has
+/// one throttle shape, and a pure pair like this is testable without a server.
+///
+/// ONLY AN UNLINKED ANSWER GOES STALE. Once the server has said `linked` the row is drawn and there is nothing to
+/// re-ask for; HR unlinking somebody is rare, and My HRMS itself shows the server's sentence if it happens. What
+/// must not get stuck is the other direction — HR links a login and the phone, having asked once before that, never
+/// asks again. That was the bug: the probe ran once per process from one `onAppear`, so an app suspended since
+/// before the link existed never re-asked.
+enum HrmsLinkRefresh {
+    /// How long an unlinked answer is trusted before it is worth asking again.
+    static let ttl: TimeInterval = 10 * 60
+    /// After a failed attempt (no answer at all), try again sooner than that.
+    static let retryAfterFailure: TimeInterval = 60
+
+    /// Ask again? `force` always asks; a `linked` answer never needs to.
+    static func shouldRefresh(known: HrmsLink.Known, now: Date, stamp: Date?, force: Bool) -> Bool {
+        if force { return true }
+        if known == .linked { return false }
+        guard let stamp = stamp else { return true }
+        if now < stamp { return true }                       // the clock moved back
+        return now.timeIntervalSince(stamp) >= ttl
+    }
+
+    /// What to remember after an attempt at `now`, so a failure is retried after `retryAfterFailure` and an answer
+    /// after `ttl`.
+    static func stampAfterAttempt(now: Date, success: Bool) -> Date {
+        success ? now : now.addingTimeInterval(-(ttl - retryAfterFailure))
+    }
+}
+
 /// The observable half: asks the server once per identity, and publishes the answer so the side menu redraws.
 @MainActor
 final class HrmsLinkStore: ObservableObject {
@@ -85,6 +115,8 @@ final class HrmsLinkStore: ObservableObject {
     private var probing = false
     /// The user id the last probe was FOR, not a bare "have we asked" flag — so an identity change is re-probed.
     private var probedFor: String?
+    /// When the last attempt was made, for the throttle. In memory only: a cold start should always ask once.
+    private var lastAttemptStamp: Date?
 
     private init() {
         known = HrmsLink.known(for: Session.currentUser?.id)
@@ -102,10 +134,32 @@ final class HrmsLinkStore: ObservableObject {
         Task { await probe(for: who) }
     }
 
-    /// Re-ask now — after a sign-in, or when the person pulls to refresh inside My HRMS.
+    /// Re-ask now, whatever was last known — after a sign-in, or when the person pulls to refresh inside My HRMS.
     func refresh() {
         probedFor = nil
+        lastAttemptStamp = nil
         ensureProbed()
+    }
+
+    /// Re-ask if the answer has gone stale. Called when the app comes back to the foreground, so a login HR linked
+    /// while the app was suspended shows its row without the person reinstalling or force-quitting. Costs nothing for
+    /// somebody already linked, and at most one small call every `ttl` for anybody who is not.
+    func refreshIfStale() {
+        guard Session.isAuthenticated else { return }
+        guard HrmsLinkRefresh.shouldRefresh(known: known, now: Date(), stamp: lastAttemptStamp, force: false) else { return }
+        refresh()
+    }
+
+    /// Remember an answer somebody else already has. My HRMS's own load resolves linked-ness as a side effect — a
+    /// bootstrap that returns is proof of a link, a NOT_LINKED is proof of none — so it records it here rather than
+    /// making this store ask again for something already known.
+    func record(linked: Bool) {
+        let who = Session.currentUser?.id ?? ""
+        guard Session.isAuthenticated, !who.isEmpty else { return }
+        probedFor = who
+        lastAttemptStamp = HrmsLinkRefresh.stampAfterAttempt(now: Date(), success: true)
+        HrmsLink.remember(linked, for: who)
+        known = linked ? .linked : .notLinked
     }
 
     /// Re-read for whoever is in force now, without asking the server. Called when the identity changes under the
@@ -118,14 +172,18 @@ final class HrmsLinkStore: ObservableObject {
 
     private func probe(for who: String) async {
         defer { probing = false }
+        var answered = false
+        defer { lastAttemptStamp = HrmsLinkRefresh.stampAfterAttempt(now: Date(), success: answered) }
         do {
             // The smallest call that still resolves the link. The home screen loads the full bootstrap when it
             // opens, so there is nothing to gain from pulling a month of attendance here.
             _ = try await HrmsSelfAPI.shared.profile()
+            answered = true
             probedFor = who
             HrmsLink.remember(true, for: who)
             known = .linked
         } catch let e as HrmsSelfAPIError where e.isNotLinked {
+            answered = true
             probedFor = who
             HrmsLink.remember(false, for: who)
             known = .notLinked

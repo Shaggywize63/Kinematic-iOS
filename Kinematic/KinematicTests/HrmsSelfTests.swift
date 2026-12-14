@@ -332,6 +332,51 @@ final class HrmsSelfTests: XCTestCase {
         XCTAssertTrue(HrmsLink.key(for: "u1")!.hasPrefix(HrmsLink.keyPrefix))
     }
 
+    // MARK: - When a settled answer is asked about again
+    //
+    // THE BUG THESE PIN. The probe ran once per process, from the side menu's own `onAppear`, and nothing re-asked
+    // on resume, after a sign-in, or on an identity change. So a phone that asked BEFORE HR linked the login kept a
+    // remembered `notLinked` and the My HRMS row stayed hidden — iOS suspends apps for days, and a suspended app
+    // never re-runs the one trigger there was.
+
+    func testALinkedAnswerIsNeverAskedAboutAgain() {
+        // Nothing to gain: the row is already drawn. Only `force` (a sign-in, a pull-to-refresh) asks again.
+        let now = Date()
+        XCTAssertFalse(HrmsLinkRefresh.shouldRefresh(known: .linked, now: now, stamp: now, force: false))
+        XCTAssertFalse(HrmsLinkRefresh.shouldRefresh(known: .linked, now: now, stamp: nil, force: false))
+        XCTAssertFalse(HrmsLinkRefresh.shouldRefresh(known: .linked, now: now.addingTimeInterval(86_400), stamp: now, force: false))
+        XCTAssertTrue(HrmsLinkRefresh.shouldRefresh(known: .linked, now: now, stamp: now, force: true))
+    }
+
+    func testAnUnlinkedAnswerGoesStaleSoAFreshLinkIsNoticed() {
+        let now = Date()
+        // Never asked this run: ask.
+        XCTAssertTrue(HrmsLinkRefresh.shouldRefresh(known: .notLinked, now: now, stamp: nil, force: false))
+        XCTAssertTrue(HrmsLinkRefresh.shouldRefresh(known: .unknown, now: now, stamp: nil, force: false))
+        // Just asked: not again.
+        XCTAssertFalse(HrmsLinkRefresh.shouldRefresh(known: .notLinked, now: now, stamp: now, force: false))
+        // Once the window has passed: ask again. THIS is what lets HR's link reach a running app.
+        let stale = now.addingTimeInterval(HrmsLinkRefresh.ttl + 1)
+        XCTAssertTrue(HrmsLinkRefresh.shouldRefresh(known: .notLinked, now: stale, stamp: now, force: false))
+        XCTAssertFalse(HrmsLinkRefresh.shouldRefresh(known: .notLinked, now: now.addingTimeInterval(HrmsLinkRefresh.ttl - 1), stamp: now, force: false))
+    }
+
+    func testAFailedAttemptIsRetriedSoonerThanAnAnswer() {
+        let now = Date()
+        let afterAnswer = HrmsLinkRefresh.stampAfterAttempt(now: now, success: true)
+        let afterFailure = HrmsLinkRefresh.stampAfterAttempt(now: now, success: false)
+        // An answer is trusted for the whole window; a failure for only `retryAfterFailure`.
+        XCTAssertFalse(HrmsLinkRefresh.shouldRefresh(known: .notLinked, now: now.addingTimeInterval(HrmsLinkRefresh.retryAfterFailure + 1), stamp: afterAnswer, force: false))
+        XCTAssertTrue(HrmsLinkRefresh.shouldRefresh(known: .notLinked, now: now.addingTimeInterval(HrmsLinkRefresh.retryAfterFailure + 1), stamp: afterFailure, force: false))
+        XCTAssertTrue(HrmsLinkRefresh.retryAfterFailure < HrmsLinkRefresh.ttl)
+    }
+
+    func testAClockThatMovedBackDoesNotWedgeTheProbe() {
+        // A stamp in the future would otherwise never go stale.
+        let now = Date()
+        XCTAssertTrue(HrmsLinkRefresh.shouldRefresh(known: .notLinked, now: now, stamp: now.addingTimeInterval(3_600), force: false))
+    }
+
     func testMyHrmsIsOnTheMenuTableSoTheLabelAndSymbolAreNeverTwoThings() {
         let action = NavActions.action("my_hrms")
         XCTAssertNotNil(action)
