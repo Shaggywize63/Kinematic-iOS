@@ -108,6 +108,8 @@ struct SecondaryScreenHost: View {
                             StockBatchesView()
                         case .incentives:
                             MyIncentivesView()
+                        case .offers:
+                            OffersView()
                         case .myHrms:
                             MyHrmsHomeView()
                         case .secondarySales:

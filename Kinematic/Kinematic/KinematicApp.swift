@@ -249,6 +249,9 @@ enum SecondaryRoute: String, Identifiable {
     // Rep-facing "My Incentives" — own earnings for the window. STRICT-gated on
     // `distribution_incentives` (off by default), same rationale as stockBatches.
     case incentives
+    // Rep-facing "Offers" — the trade schemes running today, read-only, from
+    // /distribution/schemes/active. Gated on `distribution_schemes`.
+    case offers
     // My HRMS — a person's OWN employment record, attendance, payslips and leave, from /api/v1/my/hrms. Universal
     // (no package SKU): HRMS self-service is a person's own data, not a purchased module. It is gated instead on
     // whether the login has an employment record behind it — `HrmsLinkStore`, which asks the server — so the menu

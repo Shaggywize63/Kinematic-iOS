@@ -149,6 +149,22 @@ struct DistributionAPI {
         guard let data = try? await request("/distribution/incentives/me?period=\(period)") else { return nil }
         return try? decode(data)
     }
+    /// The trade schemes running TODAY, from GET /distribution/schemes/active.
+    /// Passing an outlet narrows them to what that dealer qualifies for, using
+    /// the same targeting test the engine applies when it prices the order — so
+    /// a rep is never shown an offer the order then refuses to honour.
+    /// Nil on any failure (network, or a tenant without the schemes module →
+    /// 403), so the screen shows its "couldn't load" state.
+    func activeSchemes(outletId: String? = nil) async -> [DistScheme]? {
+        var path = "/distribution/schemes/active"
+        if let id = outletId, !id.isEmpty,
+           let q = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
+            path += "?outlet_id=\(q)"
+        }
+        guard let data = try? await request(path) else { return nil }
+        return try? decode(data)
+    }
+
     func routeToday() async throws -> RouteToday {
         let data = try await request("/salesman/route/today")
         return try decode(data)
