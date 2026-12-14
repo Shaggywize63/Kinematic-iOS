@@ -34112,6 +34112,86 @@
           }
         }
       }
+    },
+    "RTGS": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RTGS"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RTGS"
+          }
+        }
+      }
+    },
+    "UTR number": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UTR नंबर"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UTR ಸಂಖ್ಯೆ"
+          }
+        }
+      }
+    },
+    "UTR number is required for RTGS": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RTGS के लिए UTR नंबर आवश्यक है"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RTGS ಗೆ UTR ಸಂಖ್ಯೆ ಅಗತ್ಯವಿದೆ"
+          }
+        }
+      }
+    },
+    "Cheque number": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "चेक नंबर"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಚೆಕ್ ಸಂಖ್ಯೆ"
+          }
+        }
+      }
+    },
+    "UPI transaction ID": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UPI ट्रांज़ैक्शन ID"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UPI ವಹಿವಾಟು ID"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -203,6 +203,20 @@ final class PaymentAllocationTests: XCTestCase {
         }
     }
 
+    func testRtgsNeedsItsUtrBecauseThatIsWhatMatchesTheBankStatement() {
+        XCTAssertEqual(PaymentAllocation.validate(outletId: "o-1", amountText: "500", mode: "rtgs", hasChequeImage: false),
+                       "UTR number is required for RTGS")
+        XCTAssertEqual(PaymentAllocation.validate(outletId: "o-1", amountText: "500", mode: "rtgs", hasChequeImage: false, reference: "   "),
+                       "UTR number is required for RTGS")
+        XCTAssertNil(PaymentAllocation.validate(outletId: "o-1", amountText: "500", mode: "rtgs", hasChequeImage: false,
+                                                reference: "SBIN226310000123"))
+        // No other mode gained a reference requirement.
+        for mode in ["cash", "upi", "credit_adjustment"] {
+            XCTAssertNil(PaymentAllocation.validate(outletId: "o-1", amountText: "500", mode: mode, hasChequeImage: false, reference: ""), mode)
+        }
+        XCTAssertEqual(DistributionQueuePolicy.modeLabel("rtgs"), "RTGS")
+    }
+
     // MARK: - The "where will it go" estimate
 
     func testTheAmountFillsTheOldestInvoiceFirstAndTheRestGoesToTheNext() {

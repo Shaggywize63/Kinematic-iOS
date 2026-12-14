@@ -74,12 +74,18 @@ enum PaymentAllocation {
 
     /// The first problem that blocks submitting, or nil. A cheque payment needs its photo (the bank is optional).
     /// No network is needed to pass this.
-    static func validate(outletId: String?, amountText: String, mode: String, hasChequeImage: Bool, dealer: Bool = false) -> String? {
+    static func validate(outletId: String?, amountText: String, mode: String, hasChequeImage: Bool,
+                         dealer: Bool = false, reference: String = "") -> String? {
         if (outletId ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return dealer ? "Choose a dealer first" : "Choose an outlet first"
         }
         if let problem = amountError(amountText) { return problem }
         if mode == "cheque" && !hasChequeImage { return "Cheque image is required" }
+        // An RTGS receipt without its UTR cannot be matched to the bank statement, which is
+        // the only reason to record it as RTGS rather than cash.
+        if mode == "rtgs" && reference.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "UTR number is required for RTGS"
+        }
         return nil
     }
 
