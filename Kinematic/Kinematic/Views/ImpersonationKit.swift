@@ -136,6 +136,10 @@ final class ImpersonationManager: ObservableObject {
         active = session
 
         KiniAppState.shared.checkAuth()
+        // The signed-in identity has changed under the same auth state, so the HRMS link belongs to somebody else
+        // now: re-read it for whoever is in force. Without this the master's own answer would decide whether the
+        // target's My HRMS row is drawn.
+        HrmsLinkStore.shared.forgetForIdentityChange()
         // Rebuild the authenticated shell as the target on the NEXT runloop so
         // the presenting search sheet finishes dismissing first (avoids tearing
         // down its host mid-presentation).
@@ -156,6 +160,8 @@ final class ImpersonationManager: ObservableObject {
         ImpersonationState.readOnly = false
         CRMClientScope.setSelectedClientId(nil)
         CRMLocationStore.shared.clear()
+        // Back to the master's own identity, so re-read the link for them (see the same call in `start`).
+        HrmsLinkStore.shared.forgetForIdentityChange()
         KiniAppState.shared.identityEpoch = UUID()
         KiniAppState.shared.checkAuth()
         return true

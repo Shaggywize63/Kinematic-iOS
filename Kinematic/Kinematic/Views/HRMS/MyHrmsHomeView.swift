@@ -57,9 +57,13 @@ struct MyHrmsHomeView: View {
         failure = nil
         do {
             data = try await HrmsSelfAPI.shared.bootstrap()
+            // This load IS an answer about linked-ness, so the menu gate gets it for free — no second request, and
+            // a pull-to-refresh here is the person's own way of asking the question again.
+            HrmsLinkStore.shared.record(linked: true)
         } catch let e as HrmsSelfAPIError where e.isNotLinked {
             data = nil
             notLinked = e.errorDescription ?? HrmsSelfAPI.notLinkedFallback
+            HrmsLinkStore.shared.record(linked: false)
         } catch is CancellationError {
             // Left the screen mid-load; nothing to say.
         } catch {

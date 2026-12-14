@@ -325,6 +325,9 @@ class AttendanceViewModel: ObservableObject {
         // Attendance rules (selfie / travel question / offline check-in): asked at the same time as the Home payload,
         // at most every few minutes (a failure keeps what is held and never delays or fails the refresh).
         async let rulesAsked: Void = AttendanceRulesStore.shared.refresh()
+        // The HRMS link, on the same beat: this runs after a sign-in too, and the side menu's own probe only fires
+        // when that menu is opened — so without this a freshly signed-in person has to open the menu twice.
+        await MainActor.run { HrmsLinkStore.shared.refreshIfStale() }
         let data = await KinematicRepository.shared.getMobileHome()
         await rulesAsked
         // The Home payload leaves out the mode of transport; when the client asks for it, read today's record too.
