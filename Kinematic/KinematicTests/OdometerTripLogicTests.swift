@@ -232,6 +232,88 @@ final class OdometerTripLogicTests: XCTestCase {
         XCTAssertEqual(t.claim_status, "draft")
     }
 
+    // MARK: - the device fix beside each photo
+
+    func testOnlyAUsableFixCountsAsALocation() {
+        // A real fix, kept to ~1 m — the same rounding the server applies.
+        XCTAssertEqual(OdometerFix(lat: 18.520431234, lng: 73.856741234), OdometerFix(lat: 18.52043, lng: 73.85674))
+        // A half-sent fix is no fix.
+        XCTAssertNil(OdometerFix(lat: 18.52043, lng: nil))
+        XCTAssertNil(OdometerFix(lat: nil, lng: 73.85674))
+        // (0, 0) is what a phone reports when it never got a fix, not the Gulf of Guinea.
+        XCTAssertNil(OdometerFix(lat: 0, lng: 0))
+        // A real zero on ONE axis is a place.
+        XCTAssertEqual(OdometerFix(lat: 0, lng: 73.85674)?.lng, 73.85674)
+        // Off the globe is a bug.
+        XCTAssertNil(OdometerFix(lat: 91, lng: 73))
+        XCTAssertNil(OdometerFix(lat: 18, lng: 181))
+        XCTAssertNil(OdometerFix(lat: .nan, lng: .nan))
+    }
+
+    func testTheFixHoldsSaveOnlyWhereThePolicyDemandsIt() {
+        let here = OdometerFix(lat: 18.52043, lng: 73.85674)
+        // Default (no client opted in): a missing fix changes nothing, on either step.
+        XCTAssertTrue(OdometerTripLogic.canSaveStart(readingText: "100", vehicle: "bike", photoURL: "u",
+                                                     photosRequired: true, vehicleRates: [bike, car]))
+        XCTAssertTrue(OdometerTripLogic.canSaveEnd(readingText: "12400", startReading: 12340,
+                                                   photoURL: "u", photosRequired: true))
+        // Demanded and missing: the step says exactly what is needed, and Save is held.
+        XCTAssertEqual(
+            OdometerTripLogic.startMissing(readingText: "100", vehicle: "bike", photoURL: "u", photosRequired: true,
+                                           vehicleRates: [bike, car], gpsRequired: true, fix: nil),
+            [.location])
+        XCTAssertEqual(
+            OdometerTripLogic.endMissing(readingText: "12400", startReading: 12340, photoURL: "u",
+                                          photosRequired: true, gpsRequired: true, fix: nil),
+            [.location])
+        // With a fix, both go through again.
+        XCTAssertTrue(OdometerTripLogic.canSaveStart(readingText: "100", vehicle: "bike", photoURL: "u",
+                                                     photosRequired: true, vehicleRates: [bike, car],
+                                                     gpsRequired: true, fix: here))
+        XCTAssertTrue(OdometerTripLogic.canSaveEnd(readingText: "12400", startReading: 12340, photoURL: "u",
+                                                   photosRequired: true, gpsRequired: true, fix: here))
+        // A fix never rescues a reading below the start.
+        XCTAssertFalse(OdometerTripLogic.canSaveEnd(readingText: "12300", startReading: 12340, photoURL: "u",
+                                                    photosRequired: true, gpsRequired: true, fix: here))
+    }
+
+    func testTheGpsFlagAndTheStoredCoordinatesDecode() throws {
+        let r = try response(#"""
+        {"enabled":true,"date":"2026-12-14","gps_required":true,
+         "trip":{"claim_id":"c1","status":"closed","odometer_start":12340,"odometer_end":12392,
+                 "start_lat":18.52043,"start_lng":73.85674,"start_at":"2026-12-14T03:30:00.000Z",
+                 "end_lat":18.61,"end_lng":73.92,"end_at":"2026-12-14T13:10:00.000Z"}}
+        """#)
+        XCTAssertTrue(r.gps_required)
+        XCTAssertEqual(r.trip?.start_lat, 18.52043)
+        XCTAssertEqual(r.trip?.start_lng, 73.85674)
+        XCTAssertEqual(r.trip?.start_at, "2026-12-14T03:30:00.000Z")
+        XCTAssertEqual(r.trip?.end_lat, 18.61)
+        XCTAssertEqual(r.trip?.end_at, "2026-12-14T13:10:00.000Z")
+    }
+
+    func testAReplyWithoutTheGpsFieldsStillDecodesAsBefore() throws {
+        // Every other tenant's server answers without them; nothing may change for those reps.
+        let r = try response(#"{"enabled":true,"date":"2026-12-14","trip":{"claim_id":"c1","status":"open","odometer_start":12340}}"#)
+        XCTAssertFalse(r.gps_required)
+        XCTAssertNil(r.trip?.start_lat)
+        XCTAssertNil(r.trip?.start_at)
+        XCTAssertEqual(r.trip?.odometer_start, 12340)
+    }
+
+    func testTheFixIsSentOnlyWhenThereIsOne() throws {
+        let withFix = OdometerTripStartInput(odometer_start: 12340, vehicle_type: "car", start_photo_url: nil,
+                                             start_lat: 18.52043, start_lng: 73.85674, date: nil)
+        let json = String(data: try JSONEncoder().encode(withFix), encoding: .utf8) ?? ""
+        XCTAssertTrue(json.contains("\"start_lat\":18.52043"))
+        XCTAssertTrue(json.contains("\"start_lng\":73.85674"))
+
+        let without = OdometerTripEndInput(odometer_end: 12392, end_photo_url: nil, date: nil)
+        let bare = String(data: try JSONEncoder().encode(without), encoding: .utf8) ?? ""
+        XCTAssertFalse(bare.contains("end_lat"))
+        XCTAssertFalse(bare.contains("end_lng"))
+    }
+
     func testTheRequestBodiesSendWhatIsSetAndOmitWhatIsNot() throws {
         let start = OdometerTripStartInput(odometer_start: 12340, vehicle_type: "car", start_photo_url: nil, date: nil)
         let startJSON = String(data: try JSONEncoder().encode(start), encoding: .utf8) ?? ""

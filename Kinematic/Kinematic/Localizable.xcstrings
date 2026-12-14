@@ -5233,6 +5233,22 @@
         }
       }
     },
+    "Cheque number": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "चेक नंबर"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಚೆಕ್ ಸಂಖ್ಯೆ"
+          }
+        }
+      }
+    },
     "Choose CSV": {
       "localizations": {
         "hi": {
@@ -11713,6 +11729,22 @@
         }
       }
     },
+    "Getting your location…": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपकी लोकेशन ली जा रही है…"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಪಡೆಯಲಾಗುತ್ತಿದೆ…"
+          }
+        }
+      }
+    },
     "Go Back": {
       "localizations": {
         "hi": {
@@ -14545,12 +14577,44 @@
         }
       }
     },
+    "Location needed": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "लोकेशन ज़रूरी है"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಸ್ಥಳ ಅಗತ್ಯವಿದೆ"
+          }
+        }
+      }
+    },
     "Location not captured": {
       "localizations": {
         "hi": {
           "stringUnit": {
             "state": "translated",
             "value": "स्थान दर्ज नहीं हुआ"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಸ್ಥಳ ದಾಖಲಾಗಿಲ್ಲ"
+          }
+        }
+      }
+    },
+    "Location not recorded": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "लोकेशन दर्ज नहीं हुई"
           }
         },
         "kn": {
@@ -14605,6 +14669,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಲೊಕೇಶನ್ ಅನುಮತಿ ಬೇಕು"
+          }
+        }
+      }
+    },
+    "Location recorded": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "लोकेशन दर्ज हो गई"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಸ್ಥಳ ದಾಖಲಾಗಿದೆ"
           }
         }
       }
@@ -23041,6 +23121,22 @@
         }
       }
     },
+    "RTGS": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RTGS"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RTGS"
+          }
+        }
+      }
+    },
     "Raise": {
       "localizations": {
         "hi": {
@@ -30705,6 +30801,22 @@
         }
       }
     },
+    "UPI transaction ID": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UPI ट्रांज़ैक्शन ID"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UPI ವಹಿವಾಟು ID"
+          }
+        }
+      }
+    },
     "UPSELLS": {
       "localizations": {
         "hi": {
@@ -30733,6 +30845,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "ತುರ್ತು"
+          }
+        }
+      }
+    },
+    "UTR number": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UTR नंबर"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UTR ಸಂಖ್ಯೆ"
+          }
+        }
+      }
+    },
+    "UTR number is required for RTGS": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RTGS के लिए UTR नंबर आवश्यक है"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RTGS ಗೆ UTR ಸಂಖ್ಯೆ ಅಗತ್ಯವಿದೆ"
           }
         }
       }
@@ -31981,6 +32125,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಗೆಲ್ಲುವ ಸಾಧ್ಯತೆ"
+          }
+        }
+      }
+    },
+    "Wait for your location, or tap Retry.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपनी लोकेशन का इंतज़ार करें, या फिर कोशिश करें पर टैप करें।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನಿಮ್ಮ ಸ್ಥಳಕ್ಕಾಗಿ ಕಾಯಿರಿ, ಅಥವಾ ಮರುಪ್ರಯತ್ನಿಸಿ ಒತ್ತಿ."
           }
         }
       }
@@ -34109,86 +34269,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "🖼 ಗ್ಯಾಲರಿ"
-          }
-        }
-      }
-    },
-    "RTGS": {
-      "localizations": {
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RTGS"
-          }
-        },
-        "kn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RTGS"
-          }
-        }
-      }
-    },
-    "UTR number": {
-      "localizations": {
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "UTR नंबर"
-          }
-        },
-        "kn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "UTR ಸಂಖ್ಯೆ"
-          }
-        }
-      }
-    },
-    "UTR number is required for RTGS": {
-      "localizations": {
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RTGS के लिए UTR नंबर आवश्यक है"
-          }
-        },
-        "kn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RTGS ಗೆ UTR ಸಂಖ್ಯೆ ಅಗತ್ಯವಿದೆ"
-          }
-        }
-      }
-    },
-    "Cheque number": {
-      "localizations": {
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "चेक नंबर"
-          }
-        },
-        "kn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ಚೆಕ್ ಸಂಖ್ಯೆ"
-          }
-        }
-      }
-    },
-    "UPI transaction ID": {
-      "localizations": {
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "UPI ट्रांज़ैक्शन ID"
-          }
-        },
-        "kn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "UPI ವಹಿವಾಟು ID"
           }
         }
       }
