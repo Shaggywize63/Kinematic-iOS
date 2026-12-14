@@ -27,6 +27,9 @@ struct OdometerCaptureRequest: Identifiable {
     let soleVehicle: String?
     let photosRequired: Bool
     let cameraOnly: Bool
+    /// The policy demands the phone's own location with each reading (`gps_required`). The fix is sent whenever
+    /// the phone has one; this only decides whether Save waits for it.
+    let gpsRequired: Bool
     let currency: String
     /// The start reading already on file (END only) — shown, and used to flag an end below it.
     let recordedStart: Double?
@@ -157,6 +160,7 @@ final class OdometerCaptureModel: ObservableObject {
             soleVehicle: OdometerTripLogic.defaultVehicle(soleVehicle: resp.sole_vehicle, vehicleRates: vehicles),
             photosRequired: resp.photos_required,
             cameraOnly: resp.camera_only,
+            gpsRequired: resp.gps_required,
             currency: policy?.currency ?? "INR",
             recordedStart: mode == .end ? resp.trip?.odometer_start : nil,
             date: day
@@ -184,7 +188,8 @@ final class OdometerCaptureModel: ObservableObject {
 
     /// The rep pressed Save on the sheet. Records the start or end; on success the sheet closes (END also shows the
     /// "Travel recorded" confirmation). A validation refusal is shown and the sheet stays so the rep can fix it.
-    func complete(request req: OdometerCaptureRequest, vehicleType: String?, reading: Double, photoRef: String?) async {
+    func complete(request req: OdometerCaptureRequest, vehicleType: String?, reading: Double, photoRef: String?,
+                  fix: OdometerFix? = nil) async {
         if busy { return }
         busy = true
         defer { busy = false }
@@ -195,11 +200,13 @@ final class OdometerCaptureModel: ObservableObject {
         do {
             if req.mode == .start {
                 let input = OdometerTripStartInput(odometer_start: reading, vehicle_type: trimmed(vehicleType),
-                                                   start_photo_url: trimmed(photoRef), date: req.date)
+                                                   start_photo_url: trimmed(photoRef),
+                                                   start_lat: fix?.lat, start_lng: fix?.lng, date: req.date)
                 _ = try await api.startOdometerTrip(input)
                 request = nil
             } else {
-                let input = OdometerTripEndInput(odometer_end: reading, end_photo_url: trimmed(photoRef), date: req.date)
+                let input = OdometerTripEndInput(odometer_end: reading, end_photo_url: trimmed(photoRef),
+                                                 end_lat: fix?.lat, end_lng: fix?.lng, date: req.date)
                 let resp = try await api.endOdometerTrip(input)
                 let note = Self.endNotice(from: resp, currency: req.currency)
                 request = nil
@@ -216,7 +223,8 @@ final class OdometerCaptureModel: ObservableObject {
     /// the same day — reusing the two existing endpoints so the day's claim is built and priced exactly as the normal
     /// two-step flow does. On success the sheet closes and the "Travel recorded" confirmation follows.
     func completeCombined(request req: OdometerCaptureRequest, vehicleType: String?,
-                          start: Double, startPhoto: String?, end: Double, endPhoto: String?) async {
+                          start: Double, startPhoto: String?, end: Double, endPhoto: String?,
+                          fix: OdometerFix? = nil) async {
         if busy { return }
         busy = true
         defer { busy = false }
@@ -226,9 +234,11 @@ final class OdometerCaptureModel: ObservableObject {
         }
         do {
             _ = try await api.startOdometerTrip(OdometerTripStartInput(
-                odometer_start: start, vehicle_type: trimmed(vehicleType), start_photo_url: trimmed(startPhoto), date: req.date))
+                odometer_start: start, vehicle_type: trimmed(vehicleType), start_photo_url: trimmed(startPhoto),
+                start_lat: fix?.lat, start_lng: fix?.lng, date: req.date))
             let resp = try await api.endOdometerTrip(OdometerTripEndInput(
-                odometer_end: end, end_photo_url: trimmed(endPhoto), date: req.date))
+                odometer_end: end, end_photo_url: trimmed(endPhoto),
+                end_lat: fix?.lat, end_lng: fix?.lng, date: req.date))
             let note = Self.endNotice(from: resp, currency: req.currency)
             request = nil
             // Let the sheet finish dismissing before the confirmation alert comes up (same as the END flow).

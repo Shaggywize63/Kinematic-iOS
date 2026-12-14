@@ -151,6 +151,8 @@ struct OdometerCaptureSheet: View {
     let soleVehicle: String?
     let photosRequired: Bool
     let cameraOnly: Bool
+    /// The policy demands the phone's own location with each reading. The fix is sent whenever the phone has one.
+    var gpsRequired: Bool = false
     let currency: String
     /// The start reading already recorded, for END — shown and used to flag an end below it.
     var recordedStart: Double? = nil
@@ -158,10 +160,10 @@ struct OdometerCaptureSheet: View {
     let busy: Bool
     /// Upload + read the odometer photo (from the model).
     let upload: (Data) async -> (ExpenseUploadedReceipt?, String?)
-    /// The rep saved a START or END: (vehicle on START, reading, the stored photo reference or nil).
-    let onCapture: (_ vehicleType: String?, _ reading: Double, _ photoRef: String?) -> Void
-    /// The rep saved the COMBINED fallback (start + end at check-out): vehicle, start reading + photo, end reading + photo.
-    var onCaptureCombined: (_ vehicleType: String?, _ start: Double, _ startPhotoRef: String?, _ end: Double, _ endPhotoRef: String?) -> Void = { _, _, _, _, _ in }
+    /// The rep saved a START or END: (vehicle on START, reading, the stored photo reference or nil, the fix or nil).
+    let onCapture: (_ vehicleType: String?, _ reading: Double, _ photoRef: String?, _ fix: OdometerFix?) -> Void
+    /// The rep saved the COMBINED fallback (start + end at check-out): vehicle, start reading + photo, end reading + photo, fix.
+    var onCaptureCombined: (_ vehicleType: String?, _ start: Double, _ startPhotoRef: String?, _ end: Double, _ endPhotoRef: String?, _ fix: OdometerFix?) -> Void = { _, _, _, _, _, _ in }
     /// The rep skipped (or dismissed): attendance carries on, nothing is recorded.
     let onSkip: () -> Void
 
@@ -172,8 +174,16 @@ struct OdometerCaptureSheet: View {
     @State private var endReading = ""
     @State private var endPhoto = ""
     @State private var localError: String?
+    /// Where the phone is. Asked for as the sheet opens, so the fix is usually in before the photo is taken.
+    @StateObject private var locator = OneShotLocationProvider()
 
     private var vehicles: [ExpenseVehicleRate] { vehicleRates }
+
+    /// The usable fix, or nil. The same rule the server applies: both halves, in range, and not the (0, 0) a phone
+    /// reports when it never got one.
+    private var fix: OdometerFix? {
+        OdometerFix(lat: locator.coordinate?.latitude, lng: locator.coordinate?.longitude)
+    }
 
     var body: some View {
         NavigationStack {
@@ -185,6 +195,7 @@ struct OdometerCaptureSheet: View {
                     case .end:      endBody
                     case .combined: combinedBody
                     }
+                    locationRow
                     if let e = localError { Text(e).font(.caption).foregroundColor(.red) }
                     saveButton
                     Button("Skip for now", action: onSkip)
@@ -200,12 +211,13 @@ struct OdometerCaptureSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Skip", action: onSkip).disabled(busy) }
             }
-            // Pre-select the policy's only vehicle once, when there is just one to choose.
+            // Pre-select the policy's only vehicle once, when there is just one to choose, and ask for the fix.
             .task {
                 if vehicle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                    let sole = OdometerTripLogic.defaultVehicle(soleVehicle: soleVehicle, vehicleRates: vehicles) {
                     vehicle = sole
                 }
+                locator.requestLocation()
             }
         }
         .presentationDetents([.medium, .large])
@@ -253,7 +265,8 @@ struct OdometerCaptureSheet: View {
 
     private var startMissing: [OdometerTripMissing] {
         OdometerTripLogic.startMissing(readingText: reading, vehicle: vehicle, photoURL: photo,
-                                       photosRequired: photosRequired, vehicleRates: vehicles)
+                                       photosRequired: photosRequired, vehicleRates: vehicles,
+                                       gpsRequired: gpsRequired, fix: fix)
     }
 
     // ── END ───────────────────────────────────────────────────────────────────
@@ -279,7 +292,8 @@ struct OdometerCaptureSheet: View {
 
     private var endMissing: [OdometerTripMissing] {
         OdometerTripLogic.endMissing(readingText: reading, startReading: recordedStart,
-                                     photoURL: photo, photosRequired: photosRequired)
+                                     photoURL: photo, photosRequired: photosRequired,
+                                     gpsRequired: gpsRequired, fix: fix)
     }
 
     private var liveDistance: Double? {
@@ -333,6 +347,7 @@ struct OdometerCaptureSheet: View {
         if let s = start, let e = end, e < s { out.append(OdometerTripMissing.endBelowStart.text) }
         if photosRequired, photo.trimmingCharacters(in: .whitespaces).isEmpty { out.append("Add a photo of the start odometer.") }
         if photosRequired, endPhoto.trimmingCharacters(in: .whitespaces).isEmpty { out.append("Add a photo of the end odometer.") }
+        if gpsRequired, fix == nil { out.append(OdometerTripMissing.location.text) }
         return out
     }
 
@@ -374,16 +389,48 @@ struct OdometerCaptureSheet: View {
                   let end = OdometerTripLogic.reading(endReading) else { return }
             let sp = photo.trimmingCharacters(in: .whitespacesAndNewlines)
             let ep = endPhoto.trimmingCharacters(in: .whitespacesAndNewlines)
-            onCaptureCombined(v.isEmpty ? nil : v, start, sp.isEmpty ? nil : sp, end, ep.isEmpty ? nil : ep)
+            onCaptureCombined(v.isEmpty ? nil : v, start, sp.isEmpty ? nil : sp, end, ep.isEmpty ? nil : ep, fix)
             return
         }
         guard let km = OdometerTripLogic.reading(reading), missing.isEmpty else { return }
         let photoRef = photo.trimmingCharacters(in: .whitespacesAndNewlines)
         if mode == .start {
-            onCapture(v.isEmpty ? nil : v, km, photoRef.isEmpty ? nil : photoRef)
+            onCapture(v.isEmpty ? nil : v, km, photoRef.isEmpty ? nil : photoRef, fix)
         } else {
-            onCapture(nil, km, photoRef.isEmpty ? nil : photoRef)
+            onCapture(nil, km, photoRef.isEmpty ? nil : photoRef, fix)
         }
+    }
+
+    /// Where the phone is, under the reading. The coordinates travel with the photo whenever we have them;
+    /// `gpsRequired` only decides whether a missing one holds the Save button, so a rep on a policy without it
+    /// sees a quiet line and is never stopped.
+    @ViewBuilder private var locationRow: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: fix != nil ? "location.fill" : "location.slash")
+                .font(.caption)
+                .foregroundColor(fix != nil ? .green : (gpsRequired ? .red : .secondary))
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(locationText)
+                    .font(.caption)
+                    .foregroundColor(fix == nil && gpsRequired ? .red : .secondary)
+                if let f = fix {
+                    // The coordinates themselves, so a rep can see the phone got a real fix.
+                    Text("\(f.lat), \(f.lng)").font(.caption2).foregroundColor(.secondary)
+                }
+                if let e = locator.errorMessage { Text(e).font(.caption2).foregroundColor(.secondary) }
+            }
+            Spacer()
+            if fix == nil && !locator.isLocating {
+                Button("Retry") { locator.requestLocation() }.font(.caption).buttonStyle(.borderless)
+            }
+        }
+    }
+
+    private var locationText: String {
+        if fix != nil { return "Location recorded" }
+        if locator.isLocating { return "Getting your location…" }
+        return gpsRequired ? "Location needed" : "Location not recorded"
     }
 
     private func hint(_ text: String) -> some View {
@@ -412,16 +459,19 @@ struct OdometerCaptureHost: ViewModifier {
                     soleVehicle: request.soleVehicle,
                     photosRequired: request.photosRequired,
                     cameraOnly: request.cameraOnly,
+                    gpsRequired: request.gpsRequired,
                     currency: request.currency,
                     recordedStart: request.recordedStart,
                     busy: model.busy,
                     upload: { await model.uploadOdometer(data: $0) },
-                    onCapture: { vehicle, reading, photo in
-                        Task { await model.complete(request: request, vehicleType: vehicle, reading: reading, photoRef: photo) }
+                    onCapture: { vehicle, reading, photo, fix in
+                        Task { await model.complete(request: request, vehicleType: vehicle, reading: reading,
+                                                    photoRef: photo, fix: fix) }
                     },
-                    onCaptureCombined: { vehicle, start, startPhoto, end, endPhoto in
+                    onCaptureCombined: { vehicle, start, startPhoto, end, endPhoto, fix in
                         Task { await model.completeCombined(request: request, vehicleType: vehicle,
-                                                            start: start, startPhoto: startPhoto, end: end, endPhoto: endPhoto) }
+                                                            start: start, startPhoto: startPhoto, end: end,
+                                                            endPhoto: endPhoto, fix: fix) }
                     },
                     onSkip: { model.skip() }
                 )

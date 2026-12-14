@@ -430,6 +430,10 @@ enum ClientFeatures {
         case "distributor_stock": gate = hasModule("distribution_stock")
         case "log_damage":        gate = hasModule("distribution_damage")
         case "stock_batches":     gate = hasDistributionBatches
+        // Offers is a READ of the schemes the head office already publishes, so
+        // it rides the same module the web Schemes page does rather than a new
+        // SKU: a tenant that buys schemes wants its reps to be able to quote them.
+        case "offers":            gate = hasModule("distribution_schemes")
         case "incentives":        gate = hasDistributionIncentives
         case "leave":             gate = showsLeave
         case "expenses":          gate = showsExpenses

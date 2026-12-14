@@ -23,7 +23,7 @@ struct SideMenuView: View {
     /// `ClientFeatures.menuEntryAllowed`, which the bottom bar's action tabs share.
     private static let defaultMenuOrder: [String] = [
         "crm", "plant_visit", "planogram", "book_order", "dealer_order", "collect_payment", "my_orders", "van_load", "distributor_stock", "log_damage",
-        "stock_batches", "incentives", "profile", "my_hrms", "leave", "expenses", "timeline", "broadcast", "notifications",
+        "stock_batches", "offers", "incentives", "profile", "my_hrms", "leave", "expenses", "timeline", "broadcast", "notifications",
         "leaderboard", "activity_feed", "log_visit", "stock", "grievance", "learning_hub", "support", "emergency_sos",
     ]
 
@@ -100,6 +100,8 @@ struct SideMenuView: View {
         // this, so enabled_modules is read directly. Off by default.
         case "stock_batches":
             routeRow("stock_batches", icon: "calendar.badge.exclamationmark", title: "Stock & Batches", color: .purple, route: .stockBatches)
+        case "offers":
+            routeRow("offers", icon: "tag", title: "Offers", color: .orange, route: .offers)
 
         // My Incentives (module distribution_incentives) — the rep's own earnings
         // for the window. STRICT entitlement gate (ClientFeatures.hasDistributionIncentives),

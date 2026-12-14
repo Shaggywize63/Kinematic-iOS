@@ -455,6 +455,13 @@ struct OdometerTrip: Decodable, Equatable {
     let amount: Double
     let start_photo_url: String?
     let end_photo_url: String?
+    /// Where and when each reading was photographed (nil when the phone had no fix).
+    let start_lat: Double?
+    let start_lng: Double?
+    let start_at: String?
+    let end_lat: Double?
+    let end_lng: Double?
+    let end_at: String?
     /// "none" | "open" | "closed".
     let status: String
     let editable: Bool
@@ -462,17 +469,23 @@ struct OdometerTrip: Decodable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case claim_id, claim_no, claim_status, item_id, date, vehicle_type
         case odometer_start, odometer_end, distance_km, amount
-        case start_photo_url, end_photo_url, status, editable
+        case start_photo_url, end_photo_url
+        case start_lat, start_lng, start_at, end_lat, end_lng, end_at
+        case status, editable
     }
 
     init(claim_id: String, claim_no: String? = nil, claim_status: String = "draft", item_id: String = "",
          date: String? = nil, vehicle_type: String? = nil, odometer_start: Double? = nil, odometer_end: Double? = nil,
          distance_km: Double? = nil, amount: Double = 0, start_photo_url: String? = nil, end_photo_url: String? = nil,
+         start_lat: Double? = nil, start_lng: Double? = nil, start_at: String? = nil,
+         end_lat: Double? = nil, end_lng: Double? = nil, end_at: String? = nil,
          status: String = "none", editable: Bool = true) {
         self.claim_id = claim_id; self.claim_no = claim_no; self.claim_status = claim_status; self.item_id = item_id
         self.date = date; self.vehicle_type = vehicle_type; self.odometer_start = odometer_start
         self.odometer_end = odometer_end; self.distance_km = distance_km; self.amount = amount
         self.start_photo_url = start_photo_url; self.end_photo_url = end_photo_url
+        self.start_lat = start_lat; self.start_lng = start_lng; self.start_at = start_at
+        self.end_lat = end_lat; self.end_lng = end_lng; self.end_at = end_at
         self.status = status; self.editable = editable
     }
 
@@ -490,6 +503,12 @@ struct OdometerTrip: Decodable, Equatable {
         amount = (try? c.decodeIfPresent(Double.self, forKey: .amount)) ?? 0
         start_photo_url = (try? c.decodeIfPresent(String.self, forKey: .start_photo_url)) ?? nil
         end_photo_url = (try? c.decodeIfPresent(String.self, forKey: .end_photo_url)) ?? nil
+        start_lat = (try? c.decodeIfPresent(Double.self, forKey: .start_lat)) ?? nil
+        start_lng = (try? c.decodeIfPresent(Double.self, forKey: .start_lng)) ?? nil
+        start_at = (try? c.decodeIfPresent(String.self, forKey: .start_at)) ?? nil
+        end_lat = (try? c.decodeIfPresent(Double.self, forKey: .end_lat)) ?? nil
+        end_lng = (try? c.decodeIfPresent(Double.self, forKey: .end_lng)) ?? nil
+        end_at = (try? c.decodeIfPresent(String.self, forKey: .end_at)) ?? nil
         status = (try? c.decodeIfPresent(String.self, forKey: .status)) ?? "none"
         editable = (try? c.decodeIfPresent(Bool.self, forKey: .editable)) ?? true
     }
@@ -506,17 +525,22 @@ struct OdometerTripResponse: Decodable {
     let sole_vehicle: String?
     let photos_required: Bool
     let camera_only: Bool
+    /// The policy demands the phone's own location with each reading. The coordinates are sent whenever the
+    /// phone has them; this only decides whether the server refuses a reading without one.
+    let gps_required: Bool
     /// Only on the `/end` response: the built, priced, ready-to-submit claim.
     let claim: ExpenseClaim?
 
     private enum CodingKeys: String, CodingKey {
-        case enabled, date, trip, vehicle_rates, sole_vehicle, photos_required, camera_only, claim
+        case enabled, date, trip, vehicle_rates, sole_vehicle, photos_required, camera_only, gps_required, claim
     }
 
     init(enabled: Bool, date: String, trip: OdometerTrip?, vehicle_rates: [ExpenseVehicleRate] = [],
-         sole_vehicle: String? = nil, photos_required: Bool = true, camera_only: Bool = false, claim: ExpenseClaim? = nil) {
+         sole_vehicle: String? = nil, photos_required: Bool = true, camera_only: Bool = false,
+         gps_required: Bool = false, claim: ExpenseClaim? = nil) {
         self.enabled = enabled; self.date = date; self.trip = trip; self.vehicle_rates = vehicle_rates
         self.sole_vehicle = sole_vehicle; self.photos_required = photos_required; self.camera_only = camera_only
+        self.gps_required = gps_required
         self.claim = claim
     }
 
@@ -530,6 +554,7 @@ struct OdometerTripResponse: Decodable {
         sole_vehicle = (try? c.decodeIfPresent(String.self, forKey: .sole_vehicle)) ?? nil
         photos_required = (try? c.decodeIfPresent(Bool.self, forKey: .photos_required)) ?? true
         camera_only = (try? c.decodeIfPresent(Bool.self, forKey: .camera_only)) ?? false
+        gps_required = (try? c.decodeIfPresent(Bool.self, forKey: .gps_required)) ?? false
         claim = (try? c.decodeIfPresent(ExpenseClaim.self, forKey: .claim)) ?? nil
     }
 }
@@ -540,6 +565,9 @@ struct OdometerTripStartInput: Encodable {
     let odometer_start: Double
     let vehicle_type: String?
     let start_photo_url: String?
+    /// Where the phone was when the reading was photographed. Omitted when it had no fix.
+    var start_lat: Double? = nil
+    var start_lng: Double? = nil
     let date: String?
 }
 
@@ -547,6 +575,8 @@ struct OdometerTripStartInput: Encodable {
 struct OdometerTripEndInput: Encodable {
     let odometer_end: Double
     let end_photo_url: String?
+    var end_lat: Double? = nil
+    var end_lng: Double? = nil
     let date: String?
 }
 

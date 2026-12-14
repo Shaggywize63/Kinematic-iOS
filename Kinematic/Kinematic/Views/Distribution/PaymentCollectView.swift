@@ -58,7 +58,7 @@ struct PaymentCollectView: View {
         )
     }
 
-    private let modes = ["cash", "upi", "cheque", "credit_adjustment"]
+    private let modes = ["cash", "upi", "cheque", "rtgs", "credit_adjustment"]
 
     private var dealerMode: Bool {
         outletId.isEmpty && !outletsInstead
@@ -268,6 +268,7 @@ struct PaymentCollectView: View {
         switch mode {
         case "upi": return "UPI transaction ID"
         case "cheque": return "Cheque number"
+        case "rtgs": return "UTR number"
         default: return "Reference (optional)"
         }
     }
@@ -337,7 +338,8 @@ struct PaymentCollectView: View {
         if busy { return }
         if let problem = PaymentAllocation.validate(outletId: pickedId, amountText: amount, mode: mode,
                                                     hasChequeImage: chequeImageURL != nil,
-                                                    dealer: dealerMode || pickedIsDealer) {
+                                                    dealer: dealerMode || pickedIsDealer,
+                                                    reference: reference) {
             errorMsg = problem
             return
         }

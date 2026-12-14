@@ -97,6 +97,22 @@
         }
       }
     },
+    "1 day left": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 दिन बाकी"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 ದಿನ ಬಾಕಿ"
+          }
+        }
+      }
+    },
     "5-second countdown — live location shared immediately": {
       "localizations": {
         "hi": {
@@ -3457,6 +3473,22 @@
         }
       }
     },
+    "Bill discount": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बिल पर छूट"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಬಿಲ್ ಮೇಲೆ ರಿಯಾಯಿತಿ"
+          }
+        }
+      }
+    },
     "Bluetooth permission is required to print.": {
       "localizations": {
         "hi": {
@@ -3741,6 +3773,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ವ್ಯವಹಾರ ವಿವರಗಳು"
+          }
+        }
+      }
+    },
+    "Buy X get Y": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X खरीदें, Y पाएँ"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X ಖರೀದಿಸಿ, Y ಪಡೆಯಿರಿ"
           }
         }
       }
@@ -4461,6 +4509,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಕ್ಯಾಮೆರಾ ಅನುಮತಿ ಬೇಕು"
+          }
+        }
+      }
+    },
+    "Can be combined with other offers": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अन्य ऑफ़र के साथ मिलाया जा सकता है"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಇತರ ಆಫರ್‌ಗಳೊಂದಿಗೆ ಸೇರಿಸಬಹುದು"
           }
         }
       }
@@ -5229,6 +5293,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಚೆಕ್ ವಿವರಗಳು"
+          }
+        }
+      }
+    },
+    "Cheque number": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "चेक नंबर"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಚೆಕ್ ಸಂಖ್ಯೆ"
           }
         }
       }
@@ -7261,6 +7341,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಲೀಡರ್‌ಬೋರ್ಡ್ ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ."
+          }
+        }
+      }
+    },
+    "Couldn't load the offers.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऑफ़र लोड नहीं हो सके।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಆಫರ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಆಗಲಿಲ್ಲ."
           }
         }
       }
@@ -10001,6 +10097,38 @@
         }
       }
     },
+    "Ended": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "समाप्त"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಮುಗಿದಿದೆ"
+          }
+        }
+      }
+    },
+    "Ends today": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आज समाप्त"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಇಂದು ಮುಗಿಯುತ್ತದೆ"
+          }
+        }
+      }
+    },
     "Engaged campaigns": {
       "localizations": {
         "hi": {
@@ -11377,6 +11505,22 @@
         }
       }
     },
+    "Free goods": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मुफ़्त सामान"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಉಚಿತ ಸರಕು"
+          }
+        }
+      }
+    },
     "Free trial": {
       "localizations": {
         "hi": {
@@ -11773,6 +11917,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಜಿಯೋ-ಫೆನ್ಸ್ ಸ್ಥಿತಿ"
+          }
+        }
+      }
+    },
+    "Getting your location…": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपकी लोकेशन ली जा रही है…"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನಿಮ್ಮ ಸ್ಥಳವನ್ನು ಪಡೆಯಲಾಗುತ್ತಿದೆ…"
           }
         }
       }
@@ -14657,12 +14817,44 @@
         }
       }
     },
+    "Location needed": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "लोकेशन ज़रूरी है"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಸ್ಥಳ ಅಗತ್ಯವಿದೆ"
+          }
+        }
+      }
+    },
     "Location not captured": {
       "localizations": {
         "hi": {
           "stringUnit": {
             "state": "translated",
             "value": "स्थान दर्ज नहीं हुआ"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಸ್ಥಳ ದಾಖಲಾಗಿಲ್ಲ"
+          }
+        }
+      }
+    },
+    "Location not recorded": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "लोकेशन दर्ज नहीं हुई"
           }
         },
         "kn": {
@@ -14717,6 +14909,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಲೊಕೇಶನ್ ಅನುಮತಿ ಬೇಕು"
+          }
+        }
+      }
+    },
+    "Location recorded": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "लोकेशन दर्ज हो गई"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಸ್ಥಳ ದಾಖಲಾಗಿದೆ"
           }
         }
       }
@@ -17793,6 +18001,22 @@
         }
       }
     },
+    "No end date": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कोई अंतिम तिथि नहीं"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಅಂತಿಮ ದಿನಾಂಕ ಇಲ್ಲ"
+          }
+        }
+      }
+    },
     "No entries logged yet.": {
       "localizations": {
         "hi": {
@@ -18461,6 +18685,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಇನ್ನೂ ಯಾವುದೇ ಓಡೋಮೀಟರ್ ರೀಡಿಂಗ್ ಇಲ್ಲ."
+          }
+        }
+      }
+    },
+    "No offers are running today.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आज कोई ऑफ़र नहीं चल रहा है।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಇಂದು ಯಾವುದೇ ಆಫರ್ ಚಾಲ್ತಿಯಲ್ಲಿಲ್ಲ."
           }
         }
       }
@@ -20125,6 +20365,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಆಫ್-ಟ್ರೇಡ್"
+          }
+        }
+      }
+    },
+    "Offers": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऑफ़र"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಆಫರ್‌ಗಳು"
+          }
+        }
+      }
+    },
+    "Offers this dealer qualifies for": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस डीलर के लिए उपलब्ध ऑफ़र"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಈ ಡೀಲರ್‌ಗೆ ಲಭ್ಯವಿರುವ ಆಫರ್‌ಗಳು"
           }
         }
       }
@@ -22945,6 +23217,22 @@
         }
       }
     },
+    "Pull to refresh, or try again in a moment.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "रिफ़्रेश करने के लिए खींचें, या थोड़ी देर बाद फिर कोशिश करें।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ರಿಫ್ರೆಶ್ ಮಾಡಲು ಎಳೆಯಿರಿ, ಅಥವಾ ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+          }
+        }
+      }
+    },
     "Pull to refresh.": {
       "localizations": {
         "hi": {
@@ -23069,6 +23357,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಪ್ರಮಾಣ"
+          }
+        }
+      }
+    },
+    "Quantity discount": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मात्रा पर छूट"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಪ್ರಮಾಣದ ಮೇಲೆ ರಿಯಾಯಿತಿ"
           }
         }
       }
@@ -23245,6 +23549,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ಅಪಾಯದ ಸೂಚನೆಗಳು"
+          }
+        }
+      }
+    },
+    "RTGS": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RTGS"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RTGS"
           }
         }
       }
@@ -30929,6 +31249,22 @@
         }
       }
     },
+    "UPI transaction ID": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UPI ट्रांज़ैक्शन ID"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UPI ವಹಿವಾಟು ID"
+          }
+        }
+      }
+    },
     "UPSELLS": {
       "localizations": {
         "hi": {
@@ -30957,6 +31293,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "ತುರ್ತು"
+          }
+        }
+      }
+    },
+    "UTR number": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UTR नंबर"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UTR ಸಂಖ್ಯೆ"
+          }
+        }
+      }
+    },
+    "UTR number is required for RTGS": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RTGS के लिए UTR नंबर आवश्यक है"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RTGS ಗೆ UTR ಸಂಖ್ಯೆ ಅಗತ್ಯವಿದೆ"
           }
         }
       }
@@ -32209,6 +32577,22 @@
         }
       }
     },
+    "Wait for your location, or tap Retry.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपनी लोकेशन का इंतज़ार करें, या फिर कोशिश करें पर टैप करें।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನಿಮ್ಮ ಸ್ಥಳಕ್ಕಾಗಿ ಕಾಯಿರಿ, ಅಥವಾ ಮರುಪ್ರಯತ್ನಿಸಿ ಒತ್ತಿ."
+          }
+        }
+      }
+    },
     "We need something from you before we can carry on — reply below and we'll pick it straight back up.": {
       "localizations": {
         "hi": {
@@ -33405,6 +33789,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "ನಿಮ್ಮ ಮುಖವನ್ನು ಸಾಧನದಲ್ಲೇ ಹೋಲಿಸಲಾಗುತ್ತದೆ; ಗಣಿತದ ಸಹಿ ಮಾತ್ರ ಉಳಿಯುತ್ತದೆ, ನಿಮ್ಮ ಫೋಟೋ ಎಂದಿಗೂ ಅಲ್ಲ."
+          }
+        }
+      }
+    },
+    "Your head office sets these. Check again after the next scheme goes out.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ये आपका हेड ऑफ़िस तय करता है। अगली स्कीम आने के बाद फिर देखें।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಇವುಗಳನ್ನು ನಿಮ್ಮ ಮುಖ್ಯ ಕಚೇರಿ ನಿಗದಿಪಡಿಸುತ್ತದೆ. ಮುಂದಿನ ಸ್ಕೀಮ್ ಬಂದ ನಂತರ ಮತ್ತೆ ನೋಡಿ."
           }
         }
       }

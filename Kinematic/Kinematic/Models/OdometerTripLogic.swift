@@ -30,6 +30,8 @@ enum OdometerTripMissing: Hashable {
     case vehicle
     case photo
     case endBelowStart
+    /// Only under a policy with `gps_required`: the phone has no usable location yet.
+    case location
 
     var text: String {
         switch self {
@@ -37,7 +39,27 @@ enum OdometerTripMissing: Hashable {
         case .vehicle:       return "Choose a vehicle."
         case .photo:         return "Add a photo of the odometer."
         case .endBelowStart: return "The reading at the end of the day is lower than the start reading."
+        case .location:      return "Wait for your location, or tap Retry."
         }
+    }
+}
+
+/// Where the phone was when a reading was photographed — "GPS photos for daily travel verification".
+///
+/// Only a usable fix is one: (0, 0) is what a phone reports when it never got one, and a value off the globe is a
+/// bug, not a place. The server applies the same rule (odometerTrip.service.ts), so a fix the app accepts is one
+/// the server accepts.
+struct OdometerFix: Equatable {
+    let lat: Double
+    let lng: Double
+
+    init?(lat: Double?, lng: Double?) {
+        guard let a = lat, let o = lng, a.isFinite, o.isFinite else { return nil }
+        guard abs(a) <= 90, abs(o) <= 180 else { return nil }
+        guard !(a == 0 && o == 0) else { return nil }
+        // ~1 m, which is all "was this photo taken where the rep says" needs.
+        self.lat = (a * 1e5).rounded() / 1e5
+        self.lng = (o * 1e5).rounded() / 1e5
     }
 }
 
@@ -83,37 +105,45 @@ enum OdometerTripLogic {
 
     /// What the morning step still needs (empty = ready to Save start).
     static func startMissing(readingText: String, vehicle: String, photoURL: String,
-                             photosRequired: Bool, vehicleRates: [ExpenseVehicleRate]) -> [OdometerTripMissing] {
+                             photosRequired: Bool, vehicleRates: [ExpenseVehicleRate],
+                             gpsRequired: Bool = false, fix: OdometerFix? = nil) -> [OdometerTripMissing] {
         var out: [OdometerTripMissing] = []
         if reading(readingText) == nil { out.append(.reading) }
         if vehicleChoiceRequired(vehicleRates),
            vehicle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { out.append(.vehicle) }
         if photosRequired, photoURL.trimmingCharacters(in: .whitespaces).isEmpty { out.append(.photo) }
+        if gpsRequired, fix == nil { out.append(.location) }
         return out
     }
 
     /// What the evening step still needs (empty = ready to Save end). `startReading` is the recorded morning reading;
     /// an end lower than it is called out.
     static func endMissing(readingText: String, startReading: Double?,
-                           photoURL: String, photosRequired: Bool) -> [OdometerTripMissing] {
+                           photoURL: String, photosRequired: Bool,
+                           gpsRequired: Bool = false, fix: OdometerFix? = nil) -> [OdometerTripMissing] {
         var out: [OdometerTripMissing] = []
         let end = reading(readingText)
         if end == nil { out.append(.reading) }
         if let e = end, let s = startReading, e < s { out.append(.endBelowStart) }
         if photosRequired, photoURL.trimmingCharacters(in: .whitespaces).isEmpty { out.append(.photo) }
+        if gpsRequired, fix == nil { out.append(.location) }
         return out
     }
 
     static func canSaveStart(readingText: String, vehicle: String, photoURL: String,
-                             photosRequired: Bool, vehicleRates: [ExpenseVehicleRate]) -> Bool {
+                             photosRequired: Bool, vehicleRates: [ExpenseVehicleRate],
+                             gpsRequired: Bool = false, fix: OdometerFix? = nil) -> Bool {
         startMissing(readingText: readingText, vehicle: vehicle, photoURL: photoURL,
-                     photosRequired: photosRequired, vehicleRates: vehicleRates).isEmpty
+                     photosRequired: photosRequired, vehicleRates: vehicleRates,
+                     gpsRequired: gpsRequired, fix: fix).isEmpty
     }
 
     static func canSaveEnd(readingText: String, startReading: Double?,
-                           photoURL: String, photosRequired: Bool) -> Bool {
+                           photoURL: String, photosRequired: Bool,
+                           gpsRequired: Bool = false, fix: OdometerFix? = nil) -> Bool {
         endMissing(readingText: readingText, startReading: startReading,
-                   photoURL: photoURL, photosRequired: photosRequired).isEmpty
+                   photoURL: photoURL, photosRequired: photosRequired,
+                   gpsRequired: gpsRequired, fix: fix).isEmpty
     }
 
     /// The label for the button that opens the closed trip's claim: it invites a submit while the claim is still a

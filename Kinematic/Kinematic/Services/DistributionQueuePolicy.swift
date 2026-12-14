@@ -280,6 +280,7 @@ enum DistributionQueuePolicy {
         case "cash": return "Cash"
         case "upi": return "UPI"
         case "cheque": return "Cheque"
+        case "rtgs": return "RTGS"
         case "credit_adjustment": return "Credit"
         default: return mode
         }

@@ -630,3 +630,64 @@ struct IncentiveEntry: Codable, Identifiable {
         return 0
     }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Offers — the trade schemes running today.
+//
+// GET /distribution/schemes/active. Client feedback item 4: a field executive
+// standing in front of a dealer had no way to say what is on. The rules are
+// type-specific jsonb that only the pricing engine and the web builder parse,
+// so the SERVER builds the sentence — `summary` and `audience` arrive ready to
+// read, and iOS, Android and the web dashboard therefore quote a scheme
+// identically rather than each re-deriving it from the raw rule.
+//
+// Only live schemes come back, so `status` is always "live" here; it is decoded
+// anyway so the same model can render an admin list later without a second type.
+// ─────────────────────────────────────────────────────────────────────────────
+struct DistScheme: Codable, Identifiable {
+    let id: String
+    let code: String
+    let name: String
+    let type: String
+    let summary: String
+    let audience: String
+    let status: String
+    let valid_from: String?
+    let valid_to: String?
+    /// Whole days until the offer ends; nil when it has no end date.
+    let days_left: Int?
+    let ending_soon: Bool
+    let stackable: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, code, name, type, summary, audience, status
+        case valid_from, valid_to, days_left, ending_soon, stackable
+    }
+
+    /// Lenient on purpose: a server that has not shipped the derived fields yet
+    /// still yields a readable row rather than failing the whole list.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decode(String.self, forKey: .id)) ?? UUID().uuidString
+        code = (try? c.decode(String.self, forKey: .code)) ?? ""
+        name = (try? c.decode(String.self, forKey: .name)) ?? ""
+        type = (try? c.decode(String.self, forKey: .type)) ?? ""
+        summary = (try? c.decode(String.self, forKey: .summary)) ?? ""
+        audience = (try? c.decode(String.self, forKey: .audience)) ?? ""
+        status = (try? c.decode(String.self, forKey: .status)) ?? "live"
+        valid_from = try? c.decodeIfPresent(String.self, forKey: .valid_from)
+        valid_to = try? c.decodeIfPresent(String.self, forKey: .valid_to)
+        days_left = try? c.decodeIfPresent(Int.self, forKey: .days_left)
+        ending_soon = (try? c.decode(Bool.self, forKey: .ending_soon)) ?? false
+        stackable = (try? c.decode(Bool.self, forKey: .stackable)) ?? false
+    }
+
+    init(id: String, code: String, name: String, type: String, summary: String, audience: String,
+         status: String = "live", valid_from: String? = nil, valid_to: String? = nil,
+         days_left: Int? = nil, ending_soon: Bool = false, stackable: Bool = false) {
+        self.id = id; self.code = code; self.name = name; self.type = type
+        self.summary = summary; self.audience = audience; self.status = status
+        self.valid_from = valid_from; self.valid_to = valid_to
+        self.days_left = days_left; self.ending_soon = ending_soon; self.stackable = stackable
+    }
+}
