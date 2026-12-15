@@ -497,15 +497,14 @@ class AttendanceViewModel: ObservableObject {
                 return
             }
         } else {
-            // Android Parity: Force selfie for Field Executives
-            let isExecutive = Session.currentUser?.role.lowercased().contains("executive") ?? false
-            // ...unless the client's attendance rule says no selfie (a GPS-only punch; the server agrees).
-            if AttendancePunch.selfieDemanded(isExecutive: isExecutive, ruleRequired: rules.selfieRequired) {
+            // Force the selfie — for every role, whatever their seat — unless the client's attendance rule says no
+            // selfie (a GPS-only punch; the server agrees).
+            if AttendancePunch.selfieDemanded(ruleRequired: rules.selfieRequired) {
                 await MainActor.run {
                     self.today = previousToday                       // rollback
                     KiniAppState.shared.today = previousToday
                     isLoading = false
-                    message = "Selfie is required for Executives"
+                    message = "Selfie is required to mark attendance"
                     self.lastAttendanceActionTime = nil
                 }
                 return

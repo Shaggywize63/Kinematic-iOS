@@ -1361,8 +1361,9 @@ struct AttendanceView: View {
                             // and currently out (may clock in again — not a lock).
                             let isCheckInIntent = !(appState.today?.isClockedIn ?? false)
                             let isShiftEnded = appState.today?.hasCheckedOut ?? false
-                            let isExecutive = Session.currentUser?.role.lowercased().contains("executive") ?? false
-                            let needsSelfie = rulesStore.rules.selfieRequired && vm.selfie == nil && (isCheckInIntent || isExecutive)
+                            // Every role needs the photo now (AttendancePunch.selfieDemanded), so the role test is gone:
+                            // a check-OUT asks for the selfie too, which is what the server requires of everybody.
+                            let needsSelfie = rulesStore.rules.selfieRequired && vm.selfie == nil
 
                             // ── 1. Clocked-out summary — NOT a lock. Multiple check-in/out per
                             //       day: the active block below still offers Check In.
