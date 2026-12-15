@@ -334,8 +334,7 @@ extension AttendanceViewModel {
         let capturedAt = Date()
         let previousToday: AttendanceRecord? = self.today
         let shiftBefore: AttendanceRecord? = KiniAppState.shared.today
-        let isExecutive: Bool = Session.currentUser?.role.lowercased().contains("executive") ?? false
-        let selfieMandatory: Bool = AttendancePunch.selfieDemanded(isExecutive: isExecutive, ruleRequired: rules.selfieRequired)
+        let selfieMandatory: Bool = AttendancePunch.selfieDemanded(ruleRequired: rules.selfieRequired)
         let image: UIImage? = selfie
 
         // A selfie is demanded but there is none to keep: ask for one instead of saving a punch the server would refuse.

@@ -27313,6 +27313,22 @@
         }
       }
     },
+    "Selfie is required to mark attendance": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "उपस्थिति दर्ज करने के लिए सेल्फ़ी ज़रूरी है"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಹಾಜರಾತಿ ದಾಖಲಿಸಲು ಸೆಲ್ಫಿ ಕಡ್ಡಾಯ"
+          }
+        }
+      }
+    },
     "Seller": {
       "localizations": {
         "hi": {

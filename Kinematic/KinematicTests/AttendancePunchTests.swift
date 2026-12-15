@@ -73,11 +73,12 @@ final class AttendancePunchTests: XCTestCase {
 
     // MARK: - when a selfie is demanded
 
-    func testASelfieIsDemandedOfAnExecutiveUnlessTheRuleSaysNo() {
-        XCTAssertTrue(AttendancePunch.selfieDemanded(isExecutive: true, ruleRequired: true))
-        XCTAssertFalse(AttendancePunch.selfieDemanded(isExecutive: true, ruleRequired: false))
-        XCTAssertFalse(AttendancePunch.selfieDemanded(isExecutive: false, ruleRequired: true))
-        XCTAssertFalse(AttendancePunch.selfieDemanded(isExecutive: false, ruleRequired: false))
+    /// Every role is held to the photo now — the role used to decide, which left every seat outside
+    /// `role contains "executive"` punching without one, and on the hierarchy-RBAC tenants that was everybody.
+    /// The client's `selfie_required` rule is the only way out.
+    func testASelfieIsDemandedOfEveryoneUnlessTheRuleSaysNo() {
+        XCTAssertTrue(AttendancePunch.selfieDemanded(ruleRequired: true))
+        XCTAssertFalse(AttendancePunch.selfieDemanded(ruleRequired: false))
     }
 
     // MARK: - the rules decide the flow

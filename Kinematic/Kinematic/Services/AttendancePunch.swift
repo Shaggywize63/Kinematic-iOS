@@ -60,11 +60,17 @@ enum AttendancePunch {
         needsSelfie ? "TAKE SELFIE TO CHECK IN" : "CHECK IN NOW"
     }
 
-    /// Whether a selfie is demanded for this punch: the rule says so AND the person is a field executive (the server
-    /// only insists on a selfie from role `executive`, and only while the rule is on). `isExecutive` is the app's own
-    /// existing role test, unchanged.
-    static func selfieDemanded(isExecutive: Bool, ruleRequired: Bool) -> Bool {
-        isExecutive && ruleRequired
+    /// Whether a selfie is demanded for this punch. Every role is: attendance is a photo whatever the seat, so the
+    /// only thing that decides is the client's `selfie_required` rule (`ruleRequired`; unknown reads as true, which is
+    /// the safe way round — a rules read that failed must not let a punch through without its photo).
+    ///
+    /// It used to take `isExecutive` as well and demand the selfie only from a role containing "executive". The server
+    /// was narrower still (it compared the role to the literal `executive`), so on the hierarchy-RBAC tenants — KOF,
+    /// ByteBack, where field reps sit on `sub_admin` / `client` and are told apart by their org role's data scope —
+    /// nobody was asked for a photo at all. Mirrors the backend's `selfieRequiredForRole`
+    /// (attendanceRules.service.ts) and Android's `OfflinePunch.selfieRequiredFor`.
+    static func selfieDemanded(ruleRequired: Bool) -> Bool {
+        ruleRequired
     }
 
     /// What the rep is told when no usable location arrives for a GPS-only punch.
