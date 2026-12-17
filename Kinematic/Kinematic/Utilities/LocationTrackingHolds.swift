@@ -40,4 +40,21 @@ enum ShiftTracking {
         guard let status = status, !status.isEmpty else { return nil }
         return status == "present" || status == "checked_in"
     }
+
+    /// The `kind` carried by the silent push the server's tracking watchdog sends when a checked-in
+    /// rep's last fix has gone stale.
+    ///
+    /// This string is a contract across three repositories and must stay identical in all of them:
+    /// `WAKEUP_KIND` in the backend's `src/services/trackingWatchdog.service.ts`, and
+    /// `TrackingPolicy.KIND_WAKEUP` on Android. A mismatch does not fail anywhere — the push simply
+    /// arrives and is ignored — so it is pinned by a test instead.
+    static let wakeupPushKind = "tracking_wakeup"
+
+    /// Whether a received push payload is that wake-up.
+    ///
+    /// Every silent push reaches the one delegate method, so this is the gate that keeps an ordinary
+    /// notification from starting location tracking for a rep who is not on shift.
+    static func isWakeupPush(_ userInfo: [AnyHashable: Any]) -> Bool {
+        (userInfo["kind"] as? String) == wakeupPushKind
+    }
 }
