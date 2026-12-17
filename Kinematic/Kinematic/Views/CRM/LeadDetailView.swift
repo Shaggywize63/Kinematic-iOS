@@ -62,6 +62,18 @@ struct LeadDetailView: View {
     /// "+ Log" / tap-to-call paths so those stay blank.
     @State private var composerInitialDescription: String = ""
     @State private var composerInitialWhen: Date? = nil
+    /// One-tap quick-log row (ACTIVITY section) — each button creates a
+    /// COMPLETED activity immediately, no screen, no form (unlike the
+    /// "Log" button above it, which opens the full composer).
+    /// `quickLogBusyId` is the in-flight button's id (nil = none); the
+    /// whole row disables while any one request is in flight so a rep
+    /// can't double-tap and create duplicate activities.
+    @State private var quickLogBusyId: String? = nil
+    /// Brief result toast for the quick-log row — "Logged: <label>" on
+    /// success, the server's error message on failure. Same capsule /
+    /// transition / auto-dismiss pattern as TargetsAdminView's save toast
+    /// and LeadsListView's offline banner.
+    @State private var quickLogToast: (message: String, isError: Bool)? = nil
     /// KINI's inline read of the current draft Update. Populated by the
     /// ✨ Suggest button; cleared on dismiss or after the rep edits/sends.
     @State private var updateSuggestion: UpdateSuggestion? = nil
@@ -407,6 +419,17 @@ struct LeadDetailView: View {
                         .padding(20)
                         .background(RoundedRectangle(cornerRadius: 14).fill(Color(uiColor: .secondarySystemBackground)))
                 }
+            }
+        }
+        // Quick-log result toast — see `quickLogRow` / `runQuickLog`.
+        .overlay(alignment: .bottom) {
+            if let toast = quickLogToast {
+                Text(toast.message)
+                    .font(.system(size: 12, weight: .semibold)).foregroundColor(.white)
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(Capsule().fill(toast.isError ? Brand.red : Brand.success))
+                    .padding(.bottom, 24)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .task { await vm.load() }
@@ -1958,6 +1981,7 @@ struct LeadDetailView: View {
                 .controlSize(.small)
                 .tint(Brand.red)
             }
+            quickLogRow
             if vm.activities.isEmpty {
                 Text("No activity logged.").font(.caption).foregroundColor(.secondary)
             } else {
@@ -1972,6 +1996,106 @@ struct LeadDetailView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 18).fill(Color(uiColor: .secondarySystemBackground)))
+    }
+
+    // MARK: - Quick log (one-tap activity, no form)
+
+    /// One row per button: the activity `type` sent to the backend, the
+    /// label shown on the pill, its SF Symbol, and the fixed outcome /
+    /// subject the spec calls for. `id` is distinct per button (two of
+    /// these share `activityType == "call"`) so `quickLogBusyId` can tell
+    /// them apart while one is in flight.
+    private struct QuickLogAction: Identifiable {
+        let id: String
+        let activityType: String
+        let label: String
+        let icon: String
+        let outcome: String
+        let subject: String
+    }
+
+    private static let quickLogActions: [QuickLogAction] = [
+        .init(id: "no_answer", activityType: "call", label: "No answer", icon: "phone.down.fill",
+              outcome: "No answer", subject: "Call: no answer"),
+        .init(id: "connected", activityType: "call", label: "Connected", icon: "phone.fill",
+              outcome: "Connected", subject: "Call: connected"),
+        .init(id: "visited", activityType: "meeting", label: "Visited", icon: "mappin.and.ellipse",
+              outcome: "Visited", subject: "Visit: completed"),
+        .init(id: "followed_up", activityType: "whatsapp", label: "Followed up", icon: "paperplane.fill",
+              outcome: "Followed up", subject: "Follow-up sent"),
+    ]
+
+    /// Row of four one-tap pills, visually distinct from the "Log" button
+    /// above (info-blue outline vs. the solid red "opens a form" button)
+    /// so a rep can tell instant-log apart from the full composer.
+    private var quickLogRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("QUICK LOG · ONE TAP")
+                .font(.system(size: 9, weight: .black))
+                .tracking(0.6)
+                .foregroundColor(.secondary)
+            FlexibleHStack(spacing: 8) {
+                ForEach(Self.quickLogActions) { qa in
+                    quickLogButton(qa)
+                }
+            }
+        }
+    }
+
+    private func quickLogButton(_ qa: QuickLogAction) -> some View {
+        let busy = quickLogBusyId == qa.id
+        return Button {
+            Task { await runQuickLog(qa) }
+        } label: {
+            HStack(spacing: 5) {
+                if busy { ProgressView().tint(Brand.info).scaleEffect(0.7) }
+                else { Image(systemName: qa.icon).font(.system(size: 12, weight: .semibold)) }
+                Text(qa.label).font(.system(size: 12, weight: .bold))
+            }
+            .foregroundColor(Brand.info)
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .background(Brand.info.opacity(0.10))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Brand.info.opacity(0.35), lineWidth: 1))
+            .cornerRadius(8)
+        }
+        // Disable the whole row while any one quick-log request is in
+        // flight, not just the tapped pill, so a rep can't fire a second
+        // one-tap activity before the first has landed.
+        .disabled(quickLogBusyId != nil)
+    }
+
+    /// Fires one quick-log pill: POSTs a COMPLETED activity straight away
+    /// (no composer) and, on success, inserts it at the top of the
+    /// timeline the same way `LeadDetailViewModel.logActivity` does, so
+    /// the timeline updates without a full reload.
+    @MainActor
+    private func runQuickLog(_ qa: QuickLogAction) async {
+        guard let lead = vm.lead else { return }
+        quickLogBusyId = qa.id
+        let body: [String: Any] = [
+            "lead_id": lead.id,
+            "type": qa.activityType,
+            "subject": qa.subject,
+            "outcome": qa.outcome,
+            "status": "completed",
+            "completed_at": ISO8601DateFormatter().string(from: Date()),
+        ]
+        do {
+            let created = try await CRMService.shared.createActivity(body)
+            vm.activities.insert(created, at: 0)
+            showQuickLogToast("Logged: \(qa.label)", isError: false)
+        } catch {
+            showQuickLogToast(error.localizedDescription, isError: true)
+        }
+        quickLogBusyId = nil
+    }
+
+    private func showQuickLogToast(_ message: String, isError: Bool) {
+        withAnimation { quickLogToast = (message, isError) }
+        Task {
+            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            await MainActor.run { withAnimation { quickLogToast = nil } }
+        }
     }
 
     // MARK: - Assign sheet
