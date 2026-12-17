@@ -602,6 +602,30 @@ class KiniAppState: ObservableObject {
             location: location
         )
     }
+
+    // ── Watchdog wake-up ────────────────────────────────────────────────
+
+    /// Handle a tracking wake-up push: make sure tracking is running, then send a fix straight away.
+    ///
+    /// The server's watchdog sends this when a checked-in rep's last fix has gone stale — i.e. the OS
+    /// stopped our location updates. Nothing is shown to the rep.
+    ///
+    /// Returns whether a ping was actually attempted, which [PushAppDelegate] maps to the
+    /// `UIBackgroundFetchResult` iOS uses to decide how generous to be with our future background
+    /// pushes: claiming `.newData` for a rep who is off shift spends that budget for nothing.
+    @MainActor
+    @discardableResult
+    func wakeTrackingFromPush() async -> Bool {
+        // Off shift, signed out, or no attendance record: there is no trail to keep alive. `today == nil`
+        // is also what a failed Home read looks like, so this deliberately does nothing rather than
+        // guessing — the next scheduled ping will pick it up once the record is known.
+        guard isAuthenticated, let shift = today, shift.isIn else { return false }
+        // Idempotent: taking a hold that is already held changes nothing, and this is the same hold the
+        // shift itself takes, so the wake-up cannot outlive check-out.
+        LocationTrackingService.shared.startTracking(for: .shift)
+        await performLivePing()
+        return true
+    }
 }
 
 // Login Models

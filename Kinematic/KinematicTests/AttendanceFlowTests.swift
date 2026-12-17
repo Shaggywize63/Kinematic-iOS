@@ -209,3 +209,37 @@ final class ShiftTrackingHoldTests: XCTestCase {
         XCTAssertEqual(Set<TrackingHold>([.shift, .punch]).count, 2)
     }
 }
+
+/// The silent push that restarts a tracker iOS has stopped.
+///
+/// Until this shipped the server could not wake an iPhone at all: its watchdog selected reps by
+/// `fcm_token`, and an iPhone's token lives in `apns_token`, so every iOS rep was skipped in silence.
+final class TrackingWakeupPushTests: XCTestCase {
+
+    func testTheKindMatchesTheServerAndAndroid() {
+        // backend src/services/trackingWatchdog.service.ts: WAKEUP_KIND = 'tracking_wakeup'
+        // android TrackingPolicy.KIND_WAKEUP = "tracking_wakeup"
+        // A mismatch fails silently — the push arrives and is ignored — so it is pinned here.
+        XCTAssertEqual(ShiftTracking.wakeupPushKind, "tracking_wakeup")
+    }
+
+    func testAWakeupPayloadIsRecognised() {
+        XCTAssertTrue(ShiftTracking.isWakeupPush(["kind": "tracking_wakeup"]))
+    }
+
+    func testEveryOtherPushIsLeftAlone() {
+        // All of these reach the same delegate method. Mistaking one for a wake-up would switch on
+        // location tracking off the back of an ordinary notification.
+        XCTAssertFalse(ShiftTracking.isWakeupPush(["kind": "lead_assigned", "lead_id": "1"]))
+        XCTAssertFalse(ShiftTracking.isWakeupPush([:]))
+        XCTAssertFalse(ShiftTracking.isWakeupPush(["lead_id": "1"]))
+    }
+
+    func testTheMatchIsExact() {
+        // `kind` is whatever the payload says it is: a non-string, or the right word in the wrong
+        // case, is not our push.
+        XCTAssertFalse(ShiftTracking.isWakeupPush(["kind": 7]))
+        XCTAssertFalse(ShiftTracking.isWakeupPush(["kind": "TRACKING_WAKEUP"]))
+        XCTAssertFalse(ShiftTracking.isWakeupPush(["kind": "tracking_wakeup "]))
+    }
+}

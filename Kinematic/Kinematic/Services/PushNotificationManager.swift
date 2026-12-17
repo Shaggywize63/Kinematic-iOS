@@ -48,6 +48,32 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         print("📲 [Push] Remote registration failed: \(error.localizedDescription)")
     }
 
+    /// A SILENT (background) push. The server's tracking watchdog sends one when a checked-in rep's
+    /// last location fix has gone stale, i.e. iOS stopped our location updates. There is nothing to
+    /// show the rep: we restart tracking and send a fix.
+    ///
+    /// Requires the `remote-notification` UIBackgroundMode (Info.plist). Without it iOS hands us this
+    /// only while the app is already running, which is precisely when it is not needed.
+    ///
+    /// This is best-effort and weaker than the Android equivalent, which can restart a foreground
+    /// service outright. iOS throttles background pushes at its own discretion and delivers none at
+    /// all to an app the rep force-quit, so this narrows the window in which a dead tracker goes
+    /// unnoticed rather than closing it. The completion handler is always called, exactly once —
+    /// iOS kills the app if it is not.
+    func application(_ application: UIApplication,
+                     didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        guard ShiftTracking.isWakeupPush(userInfo) else {
+            // Any other silent push (or an alert that happens to come through here) is not ours to act on.
+            completionHandler(.noData)
+            return
+        }
+        Task { @MainActor in
+            let pinged = await KiniAppState.shared.wakeTrackingFromPush()
+            completionHandler(pinged ? .newData : .noData)
+        }
+    }
+
     /// Foreground: still surface the banner + sound so reps don't miss a
     /// stagnant-lead nudge while the app is open.
     func userNotificationCenter(_ center: UNUserNotificationCenter,
