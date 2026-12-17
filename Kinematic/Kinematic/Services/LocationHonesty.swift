@@ -31,11 +31,37 @@ struct LocationStatusUpdate: Codable {
     let servicesEnabled: Bool
     /// Full/precise (`.fullAccuracy`) vs reduced accuracy.
     let precise: Bool
+    /// May the app keep working in the background? On iOS that is Background App
+    /// Refresh (`UIApplication.backgroundRefreshStatus`): `.available` → true,
+    /// `.denied` / `.restricted` → false.
+    ///
+    /// This is NOT the same switch as Android's battery-optimisation exemption,
+    /// which the column was named for. iOS keeps delivering continuous updates to
+    /// an app holding the `location` background mode even with Refresh off, so a
+    /// `false` here is a RISK signal rather than a certainty — which is exactly
+    /// why it is reported rather than inferred. Optional: omitted when unknown,
+    /// and the server then leaves the stored value alone.
+    let backgroundUnrestricted: Bool?
 
     enum CodingKeys: String, CodingKey {
         case permission
         case servicesEnabled = "services_enabled"
         case precise
+        case backgroundUnrestricted = "background_unrestricted"
+    }
+}
+
+extension LocationStatusUpdate {
+    /// Background App Refresh, mapped to the shared contract. Reads
+    /// `UIApplication.shared.backgroundRefreshStatus`, so it must run on the main
+    /// actor; `nil` for an `@unknown` future case rather than a guess.
+    @MainActor
+    static func backgroundUnrestrictedNow() -> Bool? {
+        switch UIApplication.shared.backgroundRefreshStatus {
+        case .available:          return true
+        case .denied, .restricted: return false
+        @unknown default:          return nil
+        }
     }
 }
 

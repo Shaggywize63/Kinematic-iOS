@@ -2550,10 +2550,14 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
         Task.detached {
             // locationServicesEnabled() can block, so read it off the main thread.
             let servicesOn = CLLocationManager.locationServicesEnabled()
+            // Background App Refresh is UIApplication state, so it has to be read
+            // on the main actor — not inside this detached task's own context.
+            let background = await LocationStatusUpdate.backgroundUnrestrictedNow()
             await KinematicRepository.shared.reportLocationStatus(
                 permission: permission,
                 servicesEnabled: servicesOn,
-                precise: precise
+                precise: precise,
+                backgroundUnrestricted: background
             )
         }
     }
@@ -2662,9 +2666,19 @@ class KinematicRepository {
     /// or 204 for tenants with live tracking disabled. We ignore the body and
     /// never surface an error — an empty 204 body simply fails to decode and is
     /// swallowed here.
-    func reportLocationStatus(permission: String, servicesEnabled: Bool, precise: Bool) async {
+    func reportLocationStatus(
+        permission: String,
+        servicesEnabled: Bool,
+        precise: Bool,
+        backgroundUnrestricted: Bool? = nil
+    ) async {
         do {
-            let payload = LocationStatusUpdate(permission: permission, servicesEnabled: servicesEnabled, precise: precise)
+            let payload = LocationStatusUpdate(
+                permission: permission,
+                servicesEnabled: servicesEnabled,
+                precise: precise,
+                backgroundUnrestricted: backgroundUnrestricted
+            )
             let body = try? JSONEncoder().encode(payload)
             let _: ApiResponse<AnyCodableValue>? = try await performRequest(
                 "/users/location-status",
