@@ -354,9 +354,14 @@ struct MainTabView: View {
             print("📡 [MainTab] Performing Initial Dashboard Refresh")
             await appState.attendanceVM.refresh()
 
-            // Auto-start tracking if session restored
+            // Hand the location service the cadence + ping hook on EVERY launch,
+            // checked in or not: the cadence itself now rides on the `.shift` hold,
+            // so a rep who checks in later in the session starts pinging straight
+            // away instead of having to relaunch the app first.
+            appState.configureLiveTracking()
+
+            // Auto-resume tracking if the restored session is already on shift.
             if appState.today?.isIn == true {
-                appState.startTrackingTimer()
                 LocationTrackingService.shared.startTracking(for: .shift)
             }
         }
