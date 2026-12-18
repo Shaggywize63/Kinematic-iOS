@@ -229,4 +229,18 @@ enum DayTimelineLogic {
         let r = (role ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return teamRoles.contains(r)
     }
+
+    /// True when the team list holds nobody but the signed-in user — their org-chart seat has no reports, so a
+    /// `team` data scope resolves to just themselves (and an `own` scope always does).
+    ///
+    /// This is NOT the same as an empty list. The server lists everyone in scope, putting a zero row against
+    /// anyone who did not punch in, so a lone self row means "no one reports to you", never "no one worked
+    /// today". Without the distinction the screen renders a one-row list of yourself, which reads as a broken
+    /// Team tab rather than an org chart nobody has filled in — the shape of the KOF Senior Marketing Officer
+    /// seats, which carry `team` scope but have no reports.
+    static func isTeamOfOne(rows: [TeamDayRow], selfUserId: String?) -> Bool {
+        guard let me = selfUserId?.trimmingCharacters(in: .whitespacesAndNewlines), !me.isEmpty else { return false }
+        guard !rows.isEmpty else { return false }
+        return rows.allSatisfy { $0.userId == me }
+    }
 }

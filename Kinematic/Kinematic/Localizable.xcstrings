@@ -34848,6 +34848,54 @@
           }
         }
       }
+    },
+    "No one reports to you yet": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अभी आपको कोई रिपोर्ट नहीं करता"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಇನ್ನೂ ಯಾರೂ ನಿಮಗೆ ವರದಿ ಮಾಡುವುದಿಲ್ಲ"
+          }
+        }
+      }
+    },
+    "Your team comes from the org chart. Ask your admin to add the people who report to you.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपकी टीम संगठन चार्ट से आती है। आपको रिपोर्ट करने वाले लोगों को जोड़ने के लिए अपने एडमिन से कहें।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನಿಮ್ಮ ತಂಡವು ಸಂಸ್ಥೆ ಚಾರ್ಟ್‌ನಿಂದ ಬರುತ್ತದೆ. ನಿಮಗೆ ವರದಿ ಮಾಡುವವರನ್ನು ಸೇರಿಸಲು ನಿಮ್ಮ ನಿರ್ವಾಹಕರನ್ನು ಕೇಳಿ."
+          }
+        }
+      }
+    },
+    "People with a shift on this day appear here": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस दिन शिफ्ट वाले लोग यहाँ दिखेंगे"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಈ ದಿನ ಶಿಫ್ಟ್ ಇರುವವರು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತಾರೆ"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

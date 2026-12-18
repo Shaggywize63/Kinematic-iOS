@@ -249,6 +249,14 @@ struct DayTimelineView: View {
     private func teamList(_ rows: [TeamDayRow]) -> some View {
         if rows.isEmpty {
             emptyState(icon: "person.3", title: "No one clocked in", sub: "People with a shift on this day appear here")
+        } else if DayTimelineLogic.isTeamOfOne(rows: rows, selfUserId: Session.currentUser?.id) {
+            // Nobody reports to this seat, so the list is just the viewer. Say that, rather than drawing a
+            // one-row list of yourself that reads as a broken Team tab.
+            emptyState(
+                icon: "person.badge.plus",
+                title: "No one reports to you yet",
+                sub: "Your team comes from the org chart. Ask your admin to add the people who report to you."
+            )
         } else {
             ScrollView {
                 LazyVStack(spacing: 10) {
