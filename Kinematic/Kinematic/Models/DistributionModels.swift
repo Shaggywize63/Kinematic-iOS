@@ -45,6 +45,10 @@ struct OrderInput: Codable {
     //    the backend resolves/creates it.
     var custom_items: [CustomLineInput]? = nil
     var dealer_name: String? = nil
+    /// The photo of the paper order slip the rep keyed this order in from, as a
+    /// public URL from our own signed-upload flow. Nil → omitted from the POST,
+    /// so an order placed without a photo is byte-for-byte what it always was.
+    var order_copy_url: String? = nil
 }
 
 struct OrderTotals: Codable {
@@ -95,12 +99,40 @@ struct Credit: Codable {
     var statusValue: String { (status ?? "na").lowercased() }
 }
 
+/// One trade offer the pricing engine applied to this order.
+///
+/// The engine already decided and priced it — this is only what the rep is told
+/// it did, so the discount on the total has a name against it instead of
+/// appearing from nowhere. Every field is optional because an older server
+/// returns the list without the name.
+struct AppliedSchemeRef: Codable, Identifiable {
+    let scheme_id: String?
+    let scheme_code: String?
+    let scheme_name: String?
+    let scheme_type: String?
+
+    var id: String { scheme_id ?? scheme_code ?? UUID().uuidString }
+
+    /// What to put in front of the rep: the name, falling back to the office's
+    /// code, and never an empty line.
+    var label: String? {
+        for candidate in [scheme_name, scheme_code] {
+            if let t = candidate?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty { return t }
+        }
+        return nil
+    }
+}
+
 struct OrderPreview: Codable {
     let lines: [PricedLine]
     let totals: OrderTotals
     let price_list_version: Int
     let intra_state: Bool?
     let credit: Credit?
+    /// The offers the engine applied, in the order it applied them. Absent on a
+    /// server that predates the field — the totals are still right, the rep is
+    /// just not told the name.
+    let applied_schemes: [AppliedSchemeRef]?
 }
 
 struct OrderDistributorAddress: Codable {
@@ -135,6 +167,9 @@ struct DistOrder: Codable, Identifiable {
     let geofence_distance_m: Int?
     let order_items: [PricedLine]?
     let distributor: OrderDistributor?
+    /// The photographed order slip, when the rep took one. Optional so an order
+    /// placed before the column existed still decodes.
+    let order_copy_url: String?
 }
 
 struct OutletSummary: Codable {
@@ -658,10 +693,15 @@ struct DistScheme: Codable, Identifiable {
     let days_left: Int?
     let ending_soon: Bool
     let stackable: Bool
+    /// The offer artwork, as a public URL. Clients circulate a scheme as a card
+    /// (variety, pack, rate, "Stock Available"), and a rep shows the dealer that
+    /// card — so the picture is part of the offer, not decoration. Nil when the
+    /// office has not uploaded one.
+    let image_url: String?
 
     enum CodingKeys: String, CodingKey {
         case id, code, name, type, summary, audience, status
-        case valid_from, valid_to, days_left, ending_soon, stackable
+        case valid_from, valid_to, days_left, ending_soon, stackable, image_url
     }
 
     /// Lenient on purpose: a server that has not shipped the derived fields yet
@@ -680,14 +720,17 @@ struct DistScheme: Codable, Identifiable {
         days_left = try? c.decodeIfPresent(Int.self, forKey: .days_left)
         ending_soon = (try? c.decode(Bool.self, forKey: .ending_soon)) ?? false
         stackable = (try? c.decode(Bool.self, forKey: .stackable)) ?? false
+        image_url = try? c.decodeIfPresent(String.self, forKey: .image_url)
     }
 
     init(id: String, code: String, name: String, type: String, summary: String, audience: String,
          status: String = "live", valid_from: String? = nil, valid_to: String? = nil,
-         days_left: Int? = nil, ending_soon: Bool = false, stackable: Bool = false) {
+         days_left: Int? = nil, ending_soon: Bool = false, stackable: Bool = false,
+         image_url: String? = nil) {
         self.id = id; self.code = code; self.name = name; self.type = type
         self.summary = summary; self.audience = audience; self.status = status
         self.valid_from = valid_from; self.valid_to = valid_to
         self.days_left = days_left; self.ending_soon = ending_soon; self.stackable = stackable
+        self.image_url = image_url
     }
 }

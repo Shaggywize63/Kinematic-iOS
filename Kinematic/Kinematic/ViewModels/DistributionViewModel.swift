@@ -124,8 +124,10 @@ final class DistributionViewModel: ObservableObject {
     /// cart (`items`) and the custom lines may each be empty, but not both.
     /// `client_total` includes the custom lines (price×qty×(1+gst%)) so it matches
     /// the server total, which adds the same custom lines before its anti-tamper check.
+    /// `orderCopyUrl` is the photographed paper order slip, already uploaded.
     func submitDealer(distributorId: String?, dealerName: String?,
-                      customItems: [CustomLineInput] = [], idempotencyKey: String) async -> DistributionSync.SubmitOutcome? {
+                      customItems: [CustomLineInput] = [], idempotencyKey: String,
+                      orderCopyUrl: String? = nil) async -> DistributionSync.SubmitOutcome? {
         if submitting { return nil }
         let items = cartQty.compactMap { (skuId, qty) -> CartLineInput? in
             guard qty > 0 else { return nil }
@@ -148,7 +150,8 @@ final class DistributionViewModel: ObservableObject {
             notes: nil,
             client_total: grand,
             custom_items: customItems.isEmpty ? nil : customItems,
-            dealer_name: distributorId == nil ? dealerName : nil
+            dealer_name: distributorId == nil ? dealerName : nil,
+            order_copy_url: DistributionQueuePolicy.nonBlank(orderCopyUrl)
         )
         let outcome = await DistributionSync.shared.recordOrder(input: input, clientTotal: grand, outletName: dealerName,
                                                                 visitId: nil, idempotencyKey: idempotencyKey)
@@ -197,8 +200,9 @@ final class DistributionViewModel: ObservableObject {
     /// spent). `distributorId` = the picked outlet's distributor (nil on the route-plan path; the server then resolves
     /// it from the outlet). Returns what happened (nil if nothing was attempted: empty cart, or a send in progress).
     /// The cart is cleared once the order is placed or saved; after a refusal it is kept and `submitError` says why.
+    /// `orderCopyUrl` is the photographed paper order slip, already uploaded.
     func submit(outletId: String, outletName: String?, visitId: String?, distributorId: String?,
-                idempotencyKey: String) async -> DistributionSync.SubmitOutcome? {
+                idempotencyKey: String, orderCopyUrl: String? = nil) async -> DistributionSync.SubmitOutcome? {
         if submitting { return nil }      // a second tap while the first is still in flight
         let items = cartQty.compactMap { (skuId, qty) -> CartLineInput? in
             guard qty > 0 else { return nil }
@@ -211,7 +215,8 @@ final class DistributionViewModel: ObservableObject {
         let outlet = route?.outlets.first(where: { $0.id == outletId })
         let gps = (outlet?.lat).flatMap { lat in (outlet?.lng).map { GeoPoint(lat: lat, lng: $0) } }
         let total = preview?.totals.grand_total
-        let input = OrderInput(outlet_id: outletId, distributor_id: DistributionQueuePolicy.nonBlank(distributorId), visit_id: visitId, items: items, gps: gps, notes: nil, client_total: total)
+        let input = OrderInput(outlet_id: outletId, distributor_id: DistributionQueuePolicy.nonBlank(distributorId), visit_id: visitId, items: items, gps: gps, notes: nil, client_total: total,
+                               order_copy_url: DistributionQueuePolicy.nonBlank(orderCopyUrl))
 
         let outcome = await DistributionSync.shared.recordOrder(input: input, clientTotal: total ?? 0, outletName: outletName,
                                                                 visitId: visitId, idempotencyKey: idempotencyKey)

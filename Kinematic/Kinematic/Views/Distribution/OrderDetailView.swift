@@ -46,6 +46,8 @@ struct OrderDetailView: View {
                     Divider().padding(.vertical, 8)
                     HStack { Text("Grand total").bold(); Spacer(); Text("₹\(fmt(o.grand_total))").bold() }
 
+                    orderCopy(o)
+
                     // SHARE — the whole order (company, items, rates, discounts, taxes, total) as an image.
                     Button {
                         shareImage(o)
@@ -165,6 +167,40 @@ struct OrderDetailView: View {
             }
         } message: {
             Text("This can't be undone. The customer-facing record will move to cancelled.")
+        }
+    }
+
+    // MARK: - Order copy
+
+    /// The paper slip this order was keyed in from, when the rep photographed
+    /// it. Shown only when there is one — framing an empty box on every order
+    /// placed on the phone would say a photo was missing when none was ever due.
+    ///
+    /// The distribution bucket is public, so a plain `AsyncImage` is right here;
+    /// the private selfie and form-photo buckets are what `SignedAsyncImage` is
+    /// for.
+    @ViewBuilder
+    private func orderCopy(_ o: DistOrder) -> some View {
+        if let url = o.order_copy_url, !url.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L10n.t("Order copy")).font(.caption).foregroundColor(.secondary)
+                AsyncImage(url: URL(string: url)) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image.resizable().scaledToFit()
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                    case .failure:
+                        Text(L10n.t("Photo didn't load")).font(.caption).foregroundColor(.secondary)
+                            .frame(maxWidth: .infinity).frame(height: 120)
+                            .background(Color(.secondarySystemBackground))
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                    default:
+                        ProgressView().frame(maxWidth: .infinity).frame(height: 120)
+                    }
+                }
+                .accessibilityLabel(Text(L10n.t("Photographed order copy")))
+            }
+            .padding(.top, 16)
         }
     }
 

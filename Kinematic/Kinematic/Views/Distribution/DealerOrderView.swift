@@ -29,6 +29,10 @@ struct DealerOrderView: View {
     @State private var customLines: [CustomLineDraft] = []
     // One Idempotency-Key per confirmation; a refused order spends it (new key below).
     @State private var draftKey = DistributionQueuePolicy.newKey(prefix: DistributionQueuePolicy.orderKeyPrefix)
+    /// The photographed paper order slip, uploaded as soon as it is taken. Book
+    /// Order is where a rep keys in a hand-written slip, so this is the screen
+    /// the client asked for the camera on.
+    @State private var orderCopyUrl: String?
 
     private var customEnabled: Bool { ClientFeatures.isVanrakshak }
 
@@ -175,8 +179,25 @@ struct DealerOrderView: View {
                 Text("Dealer").textCase(nil)
             }
             customSection
+            orderCopySection
         }
         .listStyle(.insetGrouped)
+    }
+
+    /// The order copy. Optional on purpose: a rep taking the order on the phone
+    /// in front of the dealer has no paper to photograph, and refusing their
+    /// order for a missing slip would be worse than having no photo at all.
+    private var orderCopySection: some View {
+        Section {
+            DistributionPhotoRow(
+                kind: "order_copy",
+                attachedTitle: "Order copy attached",
+                missingTitle: "Photograph the order copy",
+                hint: "Optional. The dealer's signed slip, so the office can check this order against it.",
+                url: $orderCopyUrl)
+        } header: {
+            Text(L10n.t("Order copy")).textCase(nil)
+        }
     }
 
     // ── Editable custom-items section (Vanrakshak) ─────────────────────────
@@ -267,8 +288,30 @@ struct DealerOrderView: View {
                     Text(inr(grandDisplay)).bold()
                 }
             }
+            appliedOffersSection(p.applied_schemes)
+            orderCopySection
         }
         .listStyle(.insetGrouped)
+    }
+
+    /// The offers the engine applied, named. Same reason as the Confirm Order
+    /// screen: a discount on the total with no scheme against it is a figure a
+    /// rep cannot explain to the dealer who is reading it upside down.
+    @ViewBuilder
+    private func appliedOffersSection(_ schemes: [AppliedSchemeRef]?) -> some View {
+        let labels = (schemes ?? []).compactMap { $0.label }
+        if !labels.isEmpty {
+            Section {
+                ForEach(Array(labels.enumerated()), id: \.offset) { _, label in
+                    HStack(spacing: 8) {
+                        Image(systemName: "tag.fill").font(.caption).foregroundColor(.green)
+                        Text(label).font(.subheadline)
+                    }
+                }
+            } header: {
+                Text(labels.count == 1 ? L10n.t("Offer applied") : L10n.t("Offers applied")).textCase(nil)
+            }
+        }
     }
 
     private func receiptRow(_ line: PricedLine) -> some View {
@@ -423,7 +466,8 @@ struct DealerOrderView: View {
         }
         Task {
             guard let outcome = await vm.submitDealer(distributorId: dealerId, dealerName: displayDealerName,
-                                                      customItems: custom, idempotencyKey: draftKey) else { return }
+                                                      customItems: custom, idempotencyKey: draftKey,
+                                                      orderCopyUrl: orderCopyUrl) else { return }
             switch outcome {
             case .synced, .queued:
                 dismiss()

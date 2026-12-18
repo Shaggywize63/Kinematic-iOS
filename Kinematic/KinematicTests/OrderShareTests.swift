@@ -22,7 +22,7 @@ final class OrderShareTests: XCTestCase {
         DistOrder(id: "o1", order_no: "ORD-1", outlet_id: "out-1", outlet_name: " Mapusa Super Bazaar ",
                   distributor_id: "d1", salesman_id: nil, status: status, placed_at: "2026-10-17T10:30:00+00:00",
                   grand_total: 2124, taxable_value: taxable, geofence_passed: nil, geofence_distance_m: nil,
-                  order_items: lines, distributor: nil)
+                  order_items: lines, distributor: nil, order_copy_url: nil)
     }
 
     func testDiscountIsMrpMinusRateTimesQty() {

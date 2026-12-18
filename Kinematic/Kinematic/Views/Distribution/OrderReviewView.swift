@@ -15,6 +15,11 @@ struct OrderReviewView: View {
     @State private var draftKey: String = DistributionQueuePolicy.newKey(prefix: DistributionQueuePolicy.orderKeyPrefix)
     @State private var doneMessage: String = ""
     @State private var showDone = false
+    /// The photographed paper order slip, uploaded as soon as it is taken. A rep
+    /// keys most orders in from a hand-written slip the dealer signs; the photo
+    /// is what an approver checks the keyed order against, so it travels with
+    /// the order rather than being filed somewhere else afterwards.
+    @State private var orderCopyUrl: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -49,8 +54,18 @@ struct OrderReviewView: View {
                     }
                     Divider().padding(.vertical, 8)
                     totals(p.totals)
+                    appliedOffers(p.applied_schemes)
                     if let credit = p.credit { creditBanner(credit) }
                 }
+
+                Divider().padding(.vertical, 4)
+                sectionTitle(L10n.t("Order copy"))
+                DistributionPhotoRow(
+                    kind: "order_copy",
+                    attachedTitle: "Order copy attached",
+                    missingTitle: "Photograph the order copy",
+                    hint: "Optional. The dealer's signed slip, so the office can check this order against it.",
+                    url: $orderCopyUrl)
                 if let err = vm.submitError {
                     Text(err).foregroundColor(.red).font(.caption).padding(.top, 8)
                 }
@@ -76,6 +91,34 @@ struct OrderReviewView: View {
                 Spacer()
                 Text("₹\(fmt(t.grand_total))").font(.headline)
             }.padding(.top, 4)
+        }
+    }
+
+    /// The offers the pricing engine applied, named.
+    ///
+    /// The engine has always auto-applied them — a discount simply appeared on
+    /// the total and a FREE line in the items, with nothing saying which scheme
+    /// did it. A rep cannot defend a figure they cannot name, so the applied
+    /// offers are listed here under the totals they produced. Nothing is shown
+    /// when none applied, rather than an empty "Offers" heading.
+    @ViewBuilder
+    private func appliedOffers(_ schemes: [AppliedSchemeRef]?) -> some View {
+        let labels = (schemes ?? []).compactMap { $0.label }
+        if !labels.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: "tag.fill").font(.caption).foregroundColor(.green)
+                    Text(labels.count == 1 ? L10n.t("Offer applied") : L10n.t("Offers applied"))
+                        .font(.subheadline).bold().foregroundColor(.green)
+                }
+                ForEach(Array(labels.enumerated()), id: \.offset) { _, label in
+                    Text(label).font(.subheadline).foregroundColor(.primary)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color.green.opacity(0.1)))
+            .padding(.top, 8)
         }
     }
 
@@ -180,7 +223,8 @@ struct OrderReviewView: View {
         let key = draftKey
         Task {
             let attempted = await vm.submit(outletId: outletId, outletName: outletName, visitId: visitId,
-                                            distributorId: distributorId, idempotencyKey: key)
+                                            distributorId: distributorId, idempotencyKey: key,
+                                            orderCopyUrl: orderCopyUrl)
             guard let outcome = attempted else { return }
             switch outcome {
             case .synced(_, let reference, _):
