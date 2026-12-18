@@ -352,15 +352,6 @@ enum AppTheme: String, CaseIterable, Identifiable {
 class KiniAppState: ObservableObject {
     static let shared = KiniAppState()
 
-    init() {
-        // Every launch path lands here, with UI or without: a silent tracking push
-        // and a significant-location relaunch both start the process without ever
-        // presenting ContentView — and those are exactly the paths whose job is to
-        // revive a dead trail. Configuring the cadence here means the ping hook is
-        // already in place before any of them takes the shift hold.
-        configureLiveTracking()
-    }
-
     /// Persisted across the auth flip so LoginView can show the user
     /// "you got kicked off because another device signed in" AFTER they're
     /// bounced back to the login screen. Cleared by the next successful
@@ -504,6 +495,13 @@ class KiniAppState: ObservableObject {
             self.quote = cachedHome.quote
             print("🚀 [KiniAppState] Instantly restored state from cache.")
         }
+
+        // Every launch path lands here, with UI or without: a silent tracking push
+        // and a significant-location relaunch both start the process without ever
+        // presenting ContentView — and those are exactly the paths whose job is to
+        // revive a dead trail. Configuring the cadence here means the ping hook is
+        // already in place before any of them takes the shift hold.
+        configureLiveTracking()
     }
     
     func checkAuth() {
