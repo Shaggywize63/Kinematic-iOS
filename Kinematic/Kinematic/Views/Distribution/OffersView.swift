@@ -58,7 +58,7 @@ struct OffersView: View {
         .sheet(item: $zoomed) { item in
             NavigationStack {
                 ScrollView {
-                    AsyncImage(url: URL(string: item.url)) { phase in
+                    SignedAsyncImage(urlString: item.url) { phase in
                         switch phase {
                         case .success(let image): image.resizable().scaledToFit()
                         case .failure: artworkFailed
@@ -135,11 +135,13 @@ struct OffersView: View {
     ///
     /// Capped in height so one offer cannot push the rest of the day's list off
     /// screen, and tappable because a capped card is not readable at arm's
-    /// length. Stored on public storage, so a plain `AsyncImage` is right here —
-    /// no signing, unlike the private selfie and form-photo buckets.
+    /// length. The distribution bucket is PRIVATE — an offer card sits beside
+    /// cheque and KYC photos, so it is never world-readable — hence
+    /// `SignedAsyncImage`, which exchanges the stored URL for a short-lived
+    /// signed one. A plain `AsyncImage` here renders nothing at all.
     private func artwork(_ url: String, name: String) -> some View {
         Button { zoomed = ZoomedOffer(name: name, url: url) } label: {
-            AsyncImage(url: URL(string: url)) { phase in
+            SignedAsyncImage(urlString: url) { phase in
                 switch phase {
                 case .success(let image):
                     image.resizable().scaledToFill()

@@ -3,7 +3,8 @@
 //  Kinematic
 //
 //  Drop-in replacement for `AsyncImage` that renders images stored in PRIVATE
-//  Supabase Storage buckets (attendance selfies, form photos, avatars) by
+//  Supabase Storage buckets (attendance selfies, form photos, avatars, and
+//  distribution assets: offer artwork, order copies, cheques, PODs) by
 //  exchanging the stored object URL for a short-lived signed URL via
 //  GET /api/v1/media/sign. SECURITY_AUDIT_2026-07.md PR-1 — the selfie/photo
 //  buckets were flipped from world-readable to private, so a raw <AsyncImage>
@@ -29,7 +30,7 @@ actor MediaSigning {
     // SIGNABLE_RE in the dashboard's SignedImage component.
     private static let signableRegex = try? NSRegularExpression(
         pattern: "/storage/v1/object/(?:public|sign|authenticated)/"
-               + "(?:kinematic-selfies|kinematic-form-photos|form-responses|kinematic-avatars|kinematic-materials)/"
+               + "(?:kinematic-selfies|kinematic-form-photos|form-responses|kinematic-avatars|kinematic-materials|distribution)/"
     )
 
     /// Resolve a stored URL string to a `URL` ready for `AsyncImage`.

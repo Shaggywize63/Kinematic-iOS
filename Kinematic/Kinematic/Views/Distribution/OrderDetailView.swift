@@ -176,15 +176,15 @@ struct OrderDetailView: View {
     /// it. Shown only when there is one — framing an empty box on every order
     /// placed on the phone would say a photo was missing when none was ever due.
     ///
-    /// The distribution bucket is public, so a plain `AsyncImage` is right here;
-    /// the private selfie and form-photo buckets are what `SignedAsyncImage` is
-    /// for.
+    /// The distribution bucket is PRIVATE — the slip can carry a dealer's
+    /// signature and sits beside cheque photos — so the stored URL has to be
+    /// exchanged for a signed one before it will load.
     @ViewBuilder
     private func orderCopy(_ o: DistOrder) -> some View {
         if let url = o.order_copy_url, !url.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text(L10n.t("Order copy")).font(.caption).foregroundColor(.secondary)
-                AsyncImage(url: URL(string: url)) { phase in
+                SignedAsyncImage(urlString: url) { phase in
                     switch phase {
                     case .success(let image):
                         image.resizable().scaledToFit()
