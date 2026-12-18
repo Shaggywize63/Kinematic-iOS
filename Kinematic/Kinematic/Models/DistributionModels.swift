@@ -81,6 +81,18 @@ struct PricedLine: Codable, Identifiable {
     let cess: Double
     let total: Double
     let is_free_good: Bool?
+
+    // ── Order-slip columns ──────────────────────────────────────────────────
+    // VARIETY / PKG / QTY (kg) / RATE per kg, the columns of the order slip a
+    // dealer signs. Derived by the API from this line's own snapshotted
+    // `sku_name`, never computed here, so the three clients cannot drift apart
+    // on what "10 gm" means. Declared `var` optionals so the memberwise init
+    // keeps its old shape and an older API that omits them still decodes.
+    var pack_label: String?
+    var pack_grams: Double?
+    var pack_ml: Double?
+    var qty_kg: Double?
+    var rate_per_kg: Double?
 }
 
 /// Order-time credit snapshot returned by /salesman/orders/preview.
@@ -309,6 +321,15 @@ struct CatalogueItem: Codable, Identifiable {
     let min_qty: Double?
     let max_qty: Double?
     let gst_rate: Double
+    // The pack written into the SKU name, and what a kilogram of it costs at
+    // `base_price` — the rep picks from a slip priced per kg while the pouch on
+    // the shelf is 10 g, and that division in the head is the mistake the
+    // handwritten slips kept making. Supplied by the API; nil when the name
+    // states no pack.
+    var pack_label: String?
+    var pack_grams: Double?
+    var pack_ml: Double?
+    var rate_per_kg: Double?
 }
 
 struct OrderCatalogue: Codable {

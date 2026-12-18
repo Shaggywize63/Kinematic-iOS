@@ -377,7 +377,8 @@ struct DealerOrderView: View {
         return HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.sku_name ?? item.sku_code ?? item.sku_id).font(.subheadline).bold()
-                Text("\(item.uom)  ·  MRP \(inr(item.mrp))  ·  \(inr(item.base_price))")
+                Text(["\(item.uom)", "MRP \(inr(item.mrp))", inr(item.base_price),
+                      OrderShare.catalogueSlip(item)].compactMap { $0 }.joined(separator: "  ·  "))
                     .font(.caption).foregroundColor(.secondary)
                 if minQ > 0 || maxQ > 0 {
                     Text([(minQ > 0 ? "Min \(minQ)" : nil), (maxQ > 0 ? "Max \(maxQ)" : nil)]

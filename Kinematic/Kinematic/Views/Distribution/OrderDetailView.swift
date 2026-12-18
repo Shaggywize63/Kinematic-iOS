@@ -36,10 +36,18 @@ struct OrderDetailView: View {
                     Text(o.placed_at).font(.caption).foregroundColor(.secondary)
                     Divider().padding(.vertical, 8)
                     ForEach(o.order_items ?? []) { line in
-                        HStack {
-                            Text("\(line.qty) × \(line.sku_name ?? line.sku_id)")
-                            Spacer()
-                            Text("₹\(fmt(line.total))").bold()
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Text("\(line.qty) × \(line.sku_name ?? line.sku_id)")
+                                Spacer()
+                                Text("₹\(fmt(line.total))").bold()
+                            }
+                            // PKG · QTY in kg · RATE per kg — the order slip's own
+                            // columns, derived by the API from this line's name.
+                            // Absent for a line whose name states no pack size.
+                            if let slip = OrderShare.slipDetail(line) {
+                                Text(slip).font(.caption).foregroundColor(.secondary)
+                            }
                         }
                         .padding(.vertical, 2)
                     }

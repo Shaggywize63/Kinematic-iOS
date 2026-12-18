@@ -45,11 +45,18 @@ struct OrderReviewView: View {
                 if let p = vm.preview {
                     sectionTitle("Items")
                     ForEach(p.lines) { line in
-                        HStack {
-                            Text("\(line.qty) × \(line.sku_name ?? line.sku_id)").font(.subheadline)
-                            if line.is_free_good == true { freeBadge }
-                            Spacer()
-                            Text("₹\(fmt(line.total))").font(.subheadline).bold()
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Text("\(line.qty) × \(line.sku_name ?? line.sku_id)").font(.subheadline)
+                                if line.is_free_good == true { freeBadge }
+                                Spacer()
+                                Text("₹\(fmt(line.total))").font(.subheadline).bold()
+                            }
+                            // PKG · QTY in kg · RATE per kg, so the rep can check the
+                            // line against the slip's own columns before submitting.
+                            if let slip = OrderShare.slipDetail(line) {
+                                Text(slip).font(.caption2).foregroundColor(.secondary)
+                            }
                         }
                     }
                     Divider().padding(.vertical, 8)

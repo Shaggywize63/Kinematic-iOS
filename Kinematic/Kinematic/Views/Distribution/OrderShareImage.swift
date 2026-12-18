@@ -19,6 +19,10 @@ struct OrderShareRow: Equatable {
     let discount: Double
     let amount: Double
     let freeGood: Bool
+    /// "10 g · 1 kg · ₹4,900.00/kg" — the order slip's PKG / QTY / RATE-per-kg
+    /// cells, under the item's name. nil for a SKU whose name states no pack.
+    /// A `var` optional so the memberwise init keeps its old shape.
+    var slip: String?
 }
 
 struct OrderShareTax: Equatable {
@@ -72,7 +76,8 @@ enum OrderShare {
     static func row(for l: PricedLine) -> OrderShareRow {
         let name = (l.sku_name?.isEmpty == false ? l.sku_name : nil) ?? l.sku_code ?? l.sku_id
         return OrderShareRow(name: name, qtyLabel: qtyLabel(l.qty, l.uom), rate: l.unit_price,
-                             discount: lineDiscount(l), amount: l.total, freeGood: l.is_free_good == true)
+                             discount: lineDiscount(l), amount: l.total, freeGood: l.is_free_good == true,
+                             slip: slipDetail(l))
     }
 
     static func build(order: DistOrder, company: String?) -> OrderShareModel {
@@ -108,6 +113,46 @@ enum OrderShare {
         f.minimumFractionDigits = 2
         f.maximumFractionDigits = 2
         return "₹" + (f.string(from: NSNumber(value: v)) ?? String(format: "%.2f", v))
+    }
+
+    /// A weight without trailing zeros: "1 kg", "0.5 kg", "20 kg".
+    static func weight(_ v: Double) -> String {
+        let f = NumberFormatter()
+        f.locale = Locale(identifier: "en_IN")
+        f.numberStyle = .decimal
+        f.maximumFractionDigits = 3
+        return f.string(from: NSNumber(value: v)) ?? String(v)
+    }
+
+    /// The order slip's derived cells for one line, as a single subtitle:
+    /// "10 g · 1 kg · ₹4,900.00/kg".
+    ///
+    /// The slip a dealer signs is written in kilograms (VARIETY / PKG / QTY /
+    /// RATE per kg) while the pouch is sold in grams, so the rep needs both on
+    /// the same row. Each part is dropped when the API did not derive it — a
+    /// name that states no pack, a free good, which carries no rate — and the
+    /// whole subtitle is nil when none came through, which is also what an
+    /// older build of the API returns.
+    ///
+    /// Deliberately word-free: only the server's own units and the rupee sign,
+    /// so this one line reads the same in English, Hindi and Kannada and needs
+    /// no catalogue entry.
+    static func slipDetail(_ l: PricedLine) -> String? {
+        var parts: [String] = []
+        if let pkg = l.pack_label?.trimmingCharacters(in: .whitespaces), !pkg.isEmpty { parts.append(pkg) }
+        if let kg = l.qty_kg { parts.append("\(weight(kg)) kg") }
+        if let rate = l.rate_per_kg { parts.append("\(money(rate))/kg") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// "10 g · ₹4,900.00/kg" — the pack, and what a kilogram of it costs at the
+    /// listed price, for a row of the catalogue the rep picks from. nil when the
+    /// SKU name states no pack size. Word-free, like `slipDetail`.
+    static func catalogueSlip(_ item: CatalogueItem) -> String? {
+        var parts: [String] = []
+        if let pkg = item.pack_label?.trimmingCharacters(in: .whitespaces), !pkg.isEmpty { parts.append(pkg) }
+        if let rate = item.rate_per_kg { parts.append("\(money(rate))/kg") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 
@@ -166,8 +211,17 @@ struct OrderShareCard: View {
 
     private func rowView(_ r: OrderShareRow, shaded: Bool) -> some View {
         HStack(spacing: 6) {
-            Text(r.freeGood ? "\(r.name) (free)" : r.name).font(.footnote.bold())
-                .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+            // The name, and under it the slip's own PKG / QTY-in-kg / RATE-per-kg.
+            // A second line rather than three more columns: the card is a fixed
+            // width and already carries five, and the dealer reads the name first.
+            VStack(alignment: .leading, spacing: 2) {
+                Text(r.freeGood ? "\(r.name) (free)" : r.name).font(.footnote.bold())
+                    .lineLimit(2)
+                if let slip = r.slip {
+                    Text(slip).font(.caption2).foregroundColor(.gray)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text(r.qtyLabel).frame(width: 70, alignment: .trailing)
             Text(r.freeGood ? "—" : OrderShare.money(r.rate)).frame(width: 78, alignment: .trailing)
             if model.hasDiscount {
