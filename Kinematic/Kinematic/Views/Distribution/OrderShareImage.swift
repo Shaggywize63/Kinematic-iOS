@@ -115,7 +115,9 @@ enum OrderShare {
         return "₹" + (f.string(from: NSNumber(value: v)) ?? String(format: "%.2f", v))
     }
 
-    /// A weight without trailing zeros: "1 kg", "0.5 kg", "20 kg".
+    /// A weight without trailing zeros, as a bare number: "1", "0.5", "20",
+    /// never "1.000". The caller appends the unit — the Android twin of this
+    /// said "1 kg" here, and a test duly expected the unit from it.
     static func weight(_ v: Double) -> String {
         let f = NumberFormatter()
         f.locale = Locale(identifier: "en_IN")
