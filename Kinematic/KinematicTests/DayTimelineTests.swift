@@ -327,6 +327,49 @@ final class DayTimelineTests: XCTestCase {
         XCTAssertFalse(DayTimelineLogic.canViewTeam(role: nil))
     }
 
+    // MARK: - A team of one (no reports)
+
+    /// A row carrying only what `isTeamOfOne` reads; the rest of the day is irrelevant here.
+    private func teamRow(_ userId: String) -> TeamDayRow {
+        TeamDayRow(userId: userId, name: "Person \(userId)", employeeId: nil, checkin: nil, checkout: nil,
+                   totalHours: nil, modeLabel: nil, totalKm: 0, visits: 0, visitMinutes: 0, halts: 0, haltMinutes: 0)
+    }
+
+    func testASeatWithNoReportsSeesOnlyItself() {
+        XCTAssertTrue(DayTimelineLogic.isTeamOfOne(rows: [teamRow("me")], selfUserId: "me"))
+    }
+
+    func testAManagerWithReportsIsNotATeamOfOne() {
+        let rows = [teamRow("me"), teamRow("rep-1"), teamRow("rep-2")]
+        XCTAssertFalse(DayTimelineLogic.isTeamOfOne(rows: rows, selfUserId: "me"))
+    }
+
+    /// The manager is listed among their own reports, so a list that merely STARTS with them is still a team.
+    func testOneOtherPersonIsEnoughToBeATeam() {
+        XCTAssertFalse(DayTimelineLogic.isTeamOfOne(rows: [teamRow("me"), teamRow("rep-1")], selfUserId: "me"))
+    }
+
+    /// An empty list means nobody is in scope at all — the existing "No one clocked in" state, not this one.
+    func testAnEmptyListIsNotATeamOfOne() {
+        XCTAssertFalse(DayTimelineLogic.isTeamOfOne(rows: [], selfUserId: "me"))
+    }
+
+    /// Without a signed-in id we cannot tell whose row it is, so fall back to drawing the list.
+    func testAnUnknownViewerFallsBackToTheList() {
+        XCTAssertFalse(DayTimelineLogic.isTeamOfOne(rows: [teamRow("me")], selfUserId: nil))
+        XCTAssertFalse(DayTimelineLogic.isTeamOfOne(rows: [teamRow("me")], selfUserId: ""))
+        XCTAssertFalse(DayTimelineLogic.isTeamOfOne(rows: [teamRow("me")], selfUserId: "   "))
+    }
+
+    /// A lone row that is somebody ELSE is a real (if small) team — never the no-reports state.
+    func testALoneRowForSomeoneElseIsStillATeam() {
+        XCTAssertFalse(DayTimelineLogic.isTeamOfOne(rows: [teamRow("rep-1")], selfUserId: "me"))
+    }
+
+    func testTheViewerIdIsTrimmedBeforeMatching() {
+        XCTAssertTrue(DayTimelineLogic.isTeamOfOne(rows: [teamRow("me")], selfUserId: "  me  "))
+    }
+
     // MARK: - The request
 
     func testTheQueryCarriesOnlyWhatIsSet() {
