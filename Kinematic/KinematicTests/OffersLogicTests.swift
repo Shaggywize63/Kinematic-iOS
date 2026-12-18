@@ -25,6 +25,7 @@ final class OffersLogicTests: XCTestCase {
         XCTAssertEqual(OffersLogic.typeLabel("SLAB_DISCOUNT"), "Quantity discount")
         XCTAssertEqual(OffersLogic.typeLabel("BXGY"), "Buy X get Y")
         XCTAssertEqual(OffersLogic.typeLabel("VALUE_DISCOUNT"), "Bill discount")
+        XCTAssertEqual(OffersLogic.typeLabel("ANNOUNCEMENT"), "Announcement")
         // Lower case still resolves — the enum is the server's, not ours.
         XCTAssertEqual(OffersLogic.typeLabel("bxgy"), "Buy X get Y")
     }

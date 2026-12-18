@@ -35056,6 +35056,22 @@
           }
         }
       }
+    },
+    "Announcement": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "घोषणा"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಪ್ರಕಟಣೆ"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
