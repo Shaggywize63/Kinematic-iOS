@@ -1,11 +1,13 @@
 import SwiftUI
 import PhotosUI
 
-/// A "photo required" row for Collect Payment (the cheque) and Returns (the goods). The rep takes a photo or picks
-/// one; it is uploaded through the backend's signed-upload flow (needs a connection) and `url` receives the public
-/// URL the payment / return is then sent with. Mirrors the Android cheque-photo tile.
+/// A photo row for Collect Payment (the cheque), Returns (the goods) and Book Order (the dealer's paper slip). The
+/// rep takes a photo or picks one; it is uploaded through the backend's signed-upload flow (needs a connection) and
+/// `url` receives the public URL the payment / return / order is then sent with. Mirrors the Android cheque-photo tile.
+///
+/// Whether the photo is required is the caller's business, not this row's: the cheque is, the order copy is not.
 struct DistributionPhotoRow: View {
-    /// The upload kind the backend accepts: "cheque" | "return".
+    /// The upload kind the backend accepts: "cheque" | "return" | "order_copy".
     let kind: String
     let attachedTitle: String
     let missingTitle: String

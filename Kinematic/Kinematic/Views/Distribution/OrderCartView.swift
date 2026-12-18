@@ -148,7 +148,8 @@ struct OrderCartView: View {
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.sku_name ?? item.sku_code ?? item.sku_id).font(.subheadline).bold()
-                Text("\(item.uom) · MRP ₹\(format(item.mrp)) · ₹\(format(item.base_price))")
+                Text(["\(item.uom)", "MRP ₹\(format(item.mrp))", "₹\(format(item.base_price))",
+                      OrderShare.catalogueSlip(item)].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption2).foregroundColor(.secondary)
             }
             Spacer()
@@ -325,9 +326,13 @@ private struct CatalogueSheet: View {
     }
 
     private func subtitle(_ item: CatalogueItem) -> String {
+        // The pack and the per-kg rate come last: the slip a dealer signs is
+        // priced per kilogram while the pouch is 10 g, so the rep should not
+        // have to do that division in their head.
         ["\(item.uom)",
          "MRP ₹\(catalogueMoneyFormat(item.mrp))",
-         "₹\(catalogueMoneyFormat(item.base_price))"].joined(separator: " · ")
+         "₹\(catalogueMoneyFormat(item.base_price))",
+         OrderShare.catalogueSlip(item)].compactMap { $0 }.joined(separator: " · ")
     }
 
     private func moqHint(_ item: CatalogueItem) -> String? {

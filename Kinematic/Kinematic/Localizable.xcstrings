@@ -34896,6 +34896,182 @@
           }
         }
       }
+    },
+    "Offer photo": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऑफ़र फ़ोटो"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಆಫರ್ ಫೋಟೋ"
+          }
+        }
+      }
+    },
+    "Photo didn't load": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "फ़ोटो लोड नहीं हुई"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಫೋಟೋ ಲೋಡ್ ಆಗಲಿಲ್ಲ"
+          }
+        }
+      }
+    },
+    "Order copy": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऑर्डर कॉपी"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಆರ್ಡರ್ ಪ್ರತಿ"
+          }
+        }
+      }
+    },
+    "Order copy attached": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऑर्डर कॉपी लगा दी गई"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಆರ್ಡರ್ ಪ್ರತಿ ಲಗತ್ತಿಸಲಾಗಿದೆ"
+          }
+        }
+      }
+    },
+    "Photograph the order copy": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऑर्डर कॉपी की फ़ोटो लें"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಆರ್ಡರ್ ಪ್ರತಿಯ ಫೋಟೋ ತೆಗೆಯಿರಿ"
+          }
+        }
+      }
+    },
+    "Optional. The dealer's signed slip, so the office can check this order against it.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ज़रूरी नहीं। डीलर की हस्ताक्षरित पर्ची, ताकि ऑफ़िस इस ऑर्डर को उससे मिला सके।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಐಚ್ಛಿಕ. ಡೀಲರ್ ಸಹಿ ಮಾಡಿದ ಚೀಟಿ, ಇದರಿಂದ ಕಚೇರಿ ಈ ಆರ್ಡರ್ ಅನ್ನು ಅದಕ್ಕೆ ಹೋಲಿಸಬಹುದು."
+          }
+        }
+      }
+    },
+    "Offer applied": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऑफ़र लागू हुआ"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಆಫರ್ ಅನ್ವಯವಾಗಿದೆ"
+          }
+        }
+      }
+    },
+    "Offers applied": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऑफ़र लागू हुए"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಆಫರ್‌ಗಳು ಅನ್ವಯವಾಗಿವೆ"
+          }
+        }
+      }
+    },
+    "Photographed order copy": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऑर्डर कॉपी की फ़ोटो"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಆರ್ಡರ್ ಪ್ರತಿಯ ಫೋಟೋ"
+          }
+        }
+      }
+    },
+    "Uploading…": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपलोड हो रहा है…"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತಿದೆ…"
+          }
+        }
+      }
+    },
+    "Announcement": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "घोषणा"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಪ್ರಕಟಣೆ"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

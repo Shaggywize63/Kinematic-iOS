@@ -17,6 +17,9 @@ enum OffersLogic {
         case "SLAB_DISCOUNT":  return L10n.t("Quantity discount")
         case "BXGY":           return L10n.t("Buy X get Y")
         case "VALUE_DISCOUNT": return L10n.t("Bill discount")
+        // An offer card with no rule — a launch, a price change, "stock
+        // available". It is shown and never priced into an order.
+        case "ANNOUNCEMENT":   return L10n.t("Announcement")
         default:               return type
         }
     }

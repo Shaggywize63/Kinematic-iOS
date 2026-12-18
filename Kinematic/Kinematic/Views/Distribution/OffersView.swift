@@ -24,6 +24,9 @@ struct OffersView: View {
     @State private var offers: [DistScheme] = []
     @State private var loading = true
     @State private var failed = false
+    /// The artwork a rep tapped, shown full-screen so a dealer across the
+    /// counter can actually read the pack and the rate off it.
+    @State private var zoomed: ZoomedOffer?
 
     var body: some View {
         ScrollView {
@@ -52,12 +55,41 @@ struct OffersView: View {
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
         .task { await load() }
+        .sheet(item: $zoomed) { item in
+            NavigationStack {
+                ScrollView {
+                    SignedAsyncImage(urlString: item.url) { phase in
+                        switch phase {
+                        case .success(let image): image.resizable().scaledToFit()
+                        case .failure: artworkFailed
+                        default: ProgressView().frame(height: 240)
+                        }
+                    }
+                    .padding()
+                }
+                .navigationTitle(item.name)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button(L10n.t("Done")) { zoomed = nil }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Identifiable so the artwork can be presented as a sheet by itself.
+    private struct ZoomedOffer: Identifiable {
+        let id = UUID()
+        let name: String
+        let url: String
     }
 
     // ── One offer ────────────────────────────────────────────────────────────
     @ViewBuilder
     private func offerCard(_ s: DistScheme) -> some View {
         VStack(alignment: .leading, spacing: 8) {
+            if let art = s.image_url, !art.isEmpty { artwork(art, name: s.name) }
             HStack(alignment: .firstTextBaseline) {
                 Text(s.name).font(.system(size: 15, weight: .semibold))
                 Spacer(minLength: 8)
@@ -95,6 +127,46 @@ struct OffersView: View {
         .padding(12)
         .background(Color(.secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    /// The offer card the office circulates, above the sentence the server
+    /// derives. The two are not alternatives: the picture carries the pack shot
+    /// and the launch wording, the sentence carries what the order will honour.
+    ///
+    /// Capped in height so one offer cannot push the rest of the day's list off
+    /// screen, and tappable because a capped card is not readable at arm's
+    /// length. The distribution bucket is PRIVATE — an offer card sits beside
+    /// cheque and KYC photos, so it is never world-readable — hence
+    /// `SignedAsyncImage`, which exchanges the stored URL for a short-lived
+    /// signed one. A plain `AsyncImage` here renders nothing at all.
+    private func artwork(_ url: String, name: String) -> some View {
+        Button { zoomed = ZoomedOffer(name: name, url: url) } label: {
+            SignedAsyncImage(urlString: url) { phase in
+                switch phase {
+                case .success(let image):
+                    image.resizable().scaledToFill()
+                case .failure:
+                    artworkFailed
+                default:
+                    ProgressView().frame(maxWidth: .infinity).frame(height: 160)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 180)
+            .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(L10n.t("Offer photo") + " · " + name))
+    }
+
+    private var artworkFailed: some View {
+        VStack(spacing: 4) {
+            Image(systemName: "photo").font(.system(size: 22)).foregroundColor(.secondary)
+            Text(L10n.t("Photo didn't load")).font(.system(size: 11)).foregroundColor(.secondary)
+        }
+        .frame(maxWidth: .infinity).frame(height: 160)
+        .background(Color(.tertiarySystemBackground))
     }
 
     private func emptyState(_ kind: String, _ title: String, _ sub: String) -> some View {
