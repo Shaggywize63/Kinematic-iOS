@@ -495,6 +495,13 @@ class KiniAppState: ObservableObject {
             self.quote = cachedHome.quote
             print("🚀 [KiniAppState] Instantly restored state from cache.")
         }
+
+        // Every launch path lands here, with UI or without: a silent tracking push
+        // and a significant-location relaunch both start the process without ever
+        // presenting ContentView — and those are exactly the paths whose job is to
+        // revive a dead trail. Configuring the cadence here means the ping hook is
+        // already in place before any of them takes the shift hold.
+        configureLiveTracking()
     }
     
     func checkAuth() {
@@ -526,46 +533,43 @@ class KiniAppState: ObservableObject {
         self.selectedTab = 0
         self.showSideMenu = false
         self.activeSecondaryRoute = nil
-        stopTrackingTimer()
-        // Signing out ends every reason to read this person's position. The ping
-        // timer was already stopped here; the location updates themselves were not,
-        // so the arrow stayed on over the sign-in screen for whoever picked the
-        // phone up next.
+        // Signing out ends every reason to read this person's position: dropping
+        // every hold stops the location updates AND the cadence timer that now
+        // rides on the `.shift` hold, so neither the arrow nor the pings outlive
+        // the session for whoever picks the phone up next.
         LocationTrackingService.shared.stopAllTracking()
     }
     
     // --- LIVE TRACKING ENGINE ---
-    private var trackingTimer: Timer?
-    
-    func startTrackingTimer() {
-        guard trackingTimer == nil else { return }
+    //
+    // The cadence is NOT owned here any more. It used to be a `Timer` created by
+    // `startTrackingTimer()`, and the only caller was ContentView's `.task`, which
+    // runs once at launch and only when the restored session was ALREADY checked
+    // in. A rep who checked in during the session therefore took the `.shift`
+    // location hold but never got a cadence at all: their trail was whatever
+    // `didUpdateLocations` happened to deliver, which on a stationary phone is
+    // nothing. That is exactly the "1 ping today / tracking paused" report.
+    //
+    // So the cadence now follows the `.shift` HOLD, inside LocationTrackingService
+    // (see `startCadenceTimer`), for the same reason the holds exist at all: a
+    // decision left to the call sites keeps being forgotten at one of them. All
+    // this does is hand the service the interval and the hook, once, at launch.
+
+    /// Hand LocationTrackingService the admin cadence and the ping hook. Idempotent
+    /// and independent of shift state — call it on every launch, checked in or not,
+    /// so a check-in later in the session already has a cadence to start.
+    func configureLiveTracking() {
         // Honor the admin-configured cadence (org_settings location_ping_interval_seconds,
         // 300/600/900 = 5/10/15 min) delivered on /auth/me + login. Clamp to a sane range
         // and fall back to the previous 5-min default for stale sessions that lack the field.
         let configured = Session.currentUser?.locationPingIntervalSeconds ?? 300
         let interval = TimeInterval(min(max(configured, 60), 3600))
-        print("📡 [KiniAppState] Initializing Live Tracking Cycle (\(Int(interval))s)")
+        print("📡 [KiniAppState] Live tracking cadence = \(Int(interval))s")
 
-        // Let the location service also ping on real GPS fixes at this same
-        // cadence (throttled + sharing lastPingAt with the Timer so the two
-        // never double-send). This makes the first trail point land promptly
-        // instead of a full interval after shift start.
         LocationTrackingService.shared.pingIntervalSeconds = interval
         LocationTrackingService.shared.onPingDue = { [weak self] in
             await self?.performLivePing()
         }
-
-        trackingTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
-            Task { [weak self] in
-                await self?.performLivePing()
-            }
-        }
-    }
-    
-    func stopTrackingTimer() {
-        print("🛑 [KiniAppState] Terminating Live Tracking Cycle")
-        trackingTimer?.invalidate()
-        trackingTimer = nil
     }
     
     private func performLivePing() async {
@@ -2364,6 +2368,9 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
     //            camera cannot leave the arrow on.
     private var holds: Set<TrackingHold> = []
     private var punchHoldExpiry: Timer?
+    /// The heartbeat for a stationary rep, running exactly while the `.shift` hold
+    /// is out. See `startCadenceTimer()`.
+    private var cadenceTimer: Timer?
     /// Whether iOS is currently being asked for continuous updates — i.e. whether
     /// the rep is seeing the arrow because of us.
     private(set) var isTracking = false
@@ -2407,6 +2414,20 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
     }
 
     private func applyHolds() {
+        // The cadence rides on the SHIFT hold. It used to be a Timer in KiniAppState
+        // started from exactly one place — ContentView's launch `.task`, and only for
+        // a session that was already checked in — so checking in mid-session gave a
+        // rep location updates with no cadence behind them. Driving it from the hold
+        // means every path that starts a shift starts the pings, and none can forget.
+        let onShift = holds.contains(.shift)
+        if onShift {
+            startCadenceTimer()
+            startShiftRelaunchBackstop()
+        } else {
+            stopCadenceTimer()
+            stopShiftRelaunchBackstop()
+        }
+
         if holds.isEmpty {
             guard isTracking else { return }
             isTracking = false
@@ -2466,6 +2487,72 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
         else { DispatchQueue.main.async { self.isPreciseAuthorizedPublished = precise } }
     }
 
+    // MARK: - Shift cadence + relaunch backstop
+
+    /// The repeating heartbeat, for a stationary rep. `didUpdateLocations` only
+    /// fires on movement (`distanceFilter`), so without this a rep standing in a
+    /// shop sends nothing at all and the dashboard reads "tracking paused".
+    ///
+    /// Added to the MAIN run loop rather than via `Timer.scheduledTimer`, which
+    /// attaches to the *calling* thread's run loop: a shift hold taken off the main
+    /// thread (a punch concluding, a Home refresh) would otherwise get a timer that
+    /// never fires — the same trap `armPunchHoldExpiry` documents below.
+    private func startCadenceTimer() {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in self?.startCadenceTimer() }
+            return
+        }
+        guard cadenceTimer == nil else { return }
+        let timer = Timer(timeInterval: pingIntervalSeconds, repeats: true) { [weak self] _ in
+            guard let self = self, let hook = self.onPingDue else { return }
+            // Shares `lastPingAt` with the fix-driven path so the two never double-send.
+            guard Date().timeIntervalSince(self.lastPingAt) >= self.pingIntervalSeconds else { return }
+            self.markPinged()
+            Task { await hook() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        cadenceTimer = timer
+        print("📍 [LocationTrackingService] shift cadence started (\(Int(pingIntervalSeconds))s)")
+    }
+
+    private func stopCadenceTimer() {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in self?.stopCadenceTimer() }
+            return
+        }
+        guard cadenceTimer != nil else { return }
+        cadenceTimer?.invalidate()
+        cadenceTimer = nil
+        print("📍 [LocationTrackingService] shift cadence stopped")
+    }
+
+    /// Significant-location-change monitoring, purely as a relaunch backstop.
+    ///
+    /// `startUpdatingLocation` keeps us alive in the background, but it does NOT
+    /// survive the app being terminated — and iOS will not relaunch an app for
+    /// standard location updates. Significant-change monitoring is the documented
+    /// mechanism that does: on the next tower-scale move iOS relaunches us, the
+    /// shift hold is re-asserted, and the trail picks up instead of staying dead
+    /// until the rep happens to open the app. Needs Always authorization; without
+    /// it this is a no-op rather than an error.
+    private func startShiftRelaunchBackstop() {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in self?.startShiftRelaunchBackstop() }
+            return
+        }
+        guard CLLocationManager.significantLocationChangeMonitoringAvailable(),
+              locationManager.authorizationStatus == .authorizedAlways else { return }
+        locationManager.startMonitoringSignificantLocationChanges()
+    }
+
+    private func stopShiftRelaunchBackstop() {
+        if !Thread.isMainThread {
+            DispatchQueue.main.async { [weak self] in self?.stopShiftRelaunchBackstop() }
+            return
+        }
+        locationManager.stopMonitoringSignificantLocationChanges()
+    }
+
     private func armPunchHoldExpiry() {
         punchHoldExpiry?.invalidate()
         punchHoldExpiry = nil
@@ -2484,10 +2571,28 @@ class LocationTrackingService: NSObject, ObservableObject, CLLocationManagerDele
         punchHoldExpiry = timer
     }
 
+    /// How old a fix may be and still be allowed to drive a trail ping.
+    ///
+    /// When iOS hands a woken app its updates, the first one is often whatever was
+    /// CACHED before we were suspended — minutes old, and at cell-tower accuracy
+    /// because no GPS was running to produce it. Sending that writes a phantom trail
+    /// point: we have seen the identical coordinate land twice thirteen minutes
+    /// apart, and a cached fix kilometres from the rep's real position trip the
+    /// backend's "impossible speed" check seconds after a perfectly good check-in.
+    private static let maxFixAgeSeconds: TimeInterval = 120
+
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        self.lastLocation = locations.last
+        // A negative horizontalAccuracy means CoreLocation could not fix at all.
+        guard let fix = locations.last, fix.horizontalAccuracy >= 0 else { return }
+        let isFresh = Date().timeIntervalSince(fix.timestamp) <= Self.maxFixAgeSeconds
+
+        // A cached fix may still seed the live dot when we have nothing whatsoever
+        // to show — better a stale position than none — but it never drives a ping.
+        if isFresh || lastLocation == nil { self.lastLocation = fix }
+        guard isFresh else { return }
+
         // Fire a live ping as soon as we have a fix, throttled to the admin
-        // cadence and sharing `lastPingAt` with the Timer so we never send
+        // cadence and sharing `lastPingAt` with the cadence timer so we never send
         // two pings inside one interval. This makes the first trail point
         // land promptly (rather than after a full interval) and tracks
         // movement while the app is foregrounded.
