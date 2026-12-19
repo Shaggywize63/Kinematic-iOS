@@ -1085,6 +1085,51 @@ final class CRMService {
                 && !path.hasPrefix("/api/v1/crm/targets/salesperson"))
     }
 
+    // MARK: - Consent (DPDP §5/§6 — crm_consents ledger)
+
+    /// A row of the `crm_consents` ledger for one subject (lead or contact).
+    /// Defensive decode (see `getConsent`) — every field but `id` is optional
+    /// so an unexpected shape never drops the whole response.
+    struct CRMConsentRecord: Codable, Identifiable {
+        let id: String
+        let consented: Bool?
+        let method: String?
+        let noticeVersion: String?
+        let withdrawnAt: String?
+        let createdAt: String?
+
+        enum CodingKeys: String, CodingKey {
+            case id, consented, method
+            case noticeVersion = "notice_version"
+            case withdrawnAt = "withdrawn_at"
+            case createdAt = "created_at"
+        }
+    }
+
+    /// GET /api/v1/crm/consent?subject_type=&subject_id= — every consent record
+    /// recorded for this lead/contact (purpose `lead_pii`), newest first if the
+    /// backend orders them that way. Tries an array payload first (the normal
+    /// shape — a subject can be consented, withdrawn and re-consented over
+    /// time) and falls back to a single object so one unexpected shape doesn't
+    /// read as "no consent on record".
+    func getConsent(subjectType: String, subjectId: String) async throws -> [CRMConsentRecord] {
+        let req = try makeRequest(path: "/api/v1/crm/consent", method: "GET", body: nil,
+                                   query: ["subject_type": subjectType, "subject_id": subjectId])
+        let data = try await fetchData(req)
+        if let env = try? decoder.decode(APIEnvelope<[CRMConsentRecord]>.self, from: data), let rows = env.data {
+            return rows
+        }
+        if let env = try? decoder.decode(APIEnvelope<CRMConsentRecord>.self, from: data), let row = env.data {
+            return [row]
+        }
+        return []
+    }
+
+    /// POST /api/v1/crm/consent/withdraw { id } — withdraws one consent record.
+    func withdrawConsent(id: String) async throws {
+        let _: EmptyAck = try await sendJSON("/api/v1/crm/consent/withdraw", method: "POST", body: ["id": id])
+    }
+
     // MARK: - Lead Updates (Recent Updates timeline)
 
     func listLeadUpdates(leadId: String) async throws -> [LeadUpdate] {

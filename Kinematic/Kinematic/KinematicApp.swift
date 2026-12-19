@@ -459,6 +459,11 @@ class KiniAppState: ObservableObject {
     
     // --- Ironclad Aura Flow (Flat State) ---
     @Published var capturedSelfie: UIImage? = nil
+
+    /// DPDP §5 — the one-time "what we collect and why" sheet, set by the
+    /// attendance flow before its first GPS fix or selfie capture on this
+    /// device. See `DutyConsentNotice.swift`.
+    @Published var dutyConsentNotice: DutyConsentNotice? = nil
     
     // --- GLOBAL FEEDBACK ---
     @Published var showGlobalSuccess = false

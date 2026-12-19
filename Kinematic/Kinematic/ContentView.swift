@@ -94,6 +94,9 @@ struct ContentView: View {
         // a root-level alert presents reliably. The form submit hosts its own
         // gate because it runs inside a fullScreenCover.
         .locationGateAlert($appState.locationGatePrompt)
+        // DPDP §5 — one-time "what we collect and why" sheet, shown before the
+        // first GPS fix or selfie capture tied to attendance (see startFlow()).
+        .dutyConsentSheet($appState.dutyConsentNotice)
         // The REQUIRED "How are you travelling today?" step in front of Clock-In (clients whose attendance rule asks it).
         .clockInTransportHost(appState.attendanceVM)
         // The OPTIONAL daily odometer capture after a punch reaches the server — START at check-in, END at check-out

@@ -23,6 +23,9 @@ struct FaceEnrollmentView: View {
     @State private var busy = false
     @State private var message: String?
     @State private var messageIsError = false
+    /// DPDP §5 — one-time notice before this device's first selfie capture (shared with the attendance
+    /// check-in flow's own gate; either one marks the same "seen" flag).
+    @State private var consentNotice: DutyConsentNotice?
 
     var body: some View {
         List {
@@ -36,7 +39,11 @@ struct FaceEnrollmentView: View {
                 Section {
                     Button {
                         message = nil
-                        showCamera = true
+                        if let notice = DutyConsent.noticeIfUnseen(.biometric) {
+                            consentNotice = notice
+                        } else {
+                            showCamera = true
+                        }
                     } label: {
                         Label(enrolled == true ? "Re-enroll my face" : "Enroll my face",
                               systemImage: "camera.viewfinder")
@@ -55,6 +62,7 @@ struct FaceEnrollmentView: View {
         }
         .navigationTitle("Face Enrollment")
         .navigationBarTitleDisplayMode(.inline)
+        .dutyConsentSheet($consentNotice) { showCamera = true }
         .task { await loadStatus() }
         .sheet(isPresented: $showCamera, onDismiss: {
             // UIImage isn't Equatable, so we react on dismiss rather than onChange.
