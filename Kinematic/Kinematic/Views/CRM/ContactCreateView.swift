@@ -181,6 +181,10 @@ struct ContactCreateView: View {
                             Text("We collect this person’s name, contact details and the information entered here to create and manage their record and to contact them, as described in our Privacy Notice. They may access, correct or erase their data, or raise a grievance, at any time.")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
+                            if let url = URL(string: "https://kinematicapp.com/privacy") {
+                                Link("Read our Privacy Notice", destination: url)
+                                    .font(.caption)
+                            }
                             Toggle("The individual has been shown this notice and consents to the collection and processing of their personal data.", isOn: $dataConsent)
                         }
                     }

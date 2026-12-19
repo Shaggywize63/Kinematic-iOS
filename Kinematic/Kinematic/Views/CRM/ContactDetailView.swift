@@ -25,8 +25,15 @@ struct ContactDetailView: View {
     @State private var confirmingDelete = false
     @State private var deleting = false
     @State private var deleteError: String?
-    /// Field overrides, used only to gate the Owners card (owner_id is a built-in field).
+    /// Field overrides, used to gate the Owners card (owner_id) and the consent card (data_consent).
     @StateObject private var fieldOverrides = LeadFieldOverridesModel()
+
+    // MARK: DPDP §5/§6 — consent status + withdraw
+    /// This contact's `crm_consents` ledger rows (purpose `lead_pii`).
+    @State private var consentRecords: [CRMService.CRMConsentRecord] = []
+    @State private var consentLoading = false
+    @State private var withdrawingConsentId: String? = nil
+    @State private var consentError: String? = nil
 
     private let api = CRMService.shared
 
@@ -52,6 +59,7 @@ struct ContactDetailView: View {
                                  primaryOwnerId: contact.ownerId, primaryOwnerName: nil,
                                  fieldOverrides: fieldOverrides)
                 }
+                consentCard
                 dealsSection
                 activitiesSection
             }
@@ -110,6 +118,7 @@ struct ContactDetailView: View {
         }
         .task { await loadRelations() }
         .task { await fieldOverrides.load() }
+        .task { await loadConsent() }
         .refreshable { await loadRelations() }
         .activityCompletionAlert($completionError)
         // Tell KINI which record is on screen so the chat answers in context.
@@ -412,6 +421,80 @@ struct ContactDetailView: View {
                 }
                 .buttonStyle(.plain)
             }
+        }
+    }
+
+    // MARK: - Consent (DPDP §5/§6)
+
+    private var latestConsentRecord: CRMService.CRMConsentRecord? {
+        consentRecords.max { a, b in (a.createdAt ?? "") < (b.createdAt ?? "") } ?? consentRecords.first
+    }
+
+    private func loadConsent() async {
+        consentLoading = true
+        defer { consentLoading = false }
+        consentRecords = (try? await api.getConsent(subjectType: "contact", subjectId: contact.id)) ?? []
+    }
+
+    private func withdrawConsent(_ id: String) async {
+        withdrawingConsentId = id
+        consentError = nil
+        do {
+            try await api.withdrawConsent(id: id)
+            await loadConsent()
+        } catch {
+            consentError = error.localizedDescription
+        }
+        withdrawingConsentId = nil
+    }
+
+    /// Status card: whether this contact has given consent for the collection and processing of their
+    /// personal data, the method and notice version, and a Withdraw action while consent still stands.
+    /// Gated on the same `data_consent` override the Create form's toggle uses.
+    @ViewBuilder private var consentCard: some View {
+        let isB2C = contact.isB2c == true
+        if fieldOverrides.didLoad && !fieldOverrides.isHidden(entity: "contact", "data_consent", isB2C: isB2C) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(fieldOverrides.labelFor(entity: "contact", "data_consent", "Data Collection & Consent", isB2C: isB2C).uppercased())
+                    .font(.system(size: 10, weight: .black)).tracking(1).foregroundColor(Brand.red)
+                if consentLoading {
+                    ProgressView().tint(Brand.red)
+                } else if let latest = latestConsentRecord {
+                    let withdrawn = latest.withdrawnAt != nil
+                    let active = latest.consented == true && !withdrawn
+                    HStack(spacing: 6) {
+                        Image(systemName: active ? "checkmark.seal.fill" : "xmark.seal.fill")
+                            .foregroundColor(active ? Brand.success : Brand.red)
+                        Text(withdrawn ? "Consent withdrawn" : (active ? "Consented" : "Not consented"))
+                            .font(.system(size: 13, weight: .semibold))
+                    }
+                    if let method = latest.method, !method.isEmpty {
+                        profileRow("Method", value: method.replacingOccurrences(of: "_", with: " ").capitalized)
+                    }
+                    if let nv = latest.noticeVersion, !nv.isEmpty {
+                        profileRow("Notice version", value: nv)
+                    }
+                    if active {
+                        Button(role: .destructive) {
+                            Task { await withdrawConsent(latest.id) }
+                        } label: {
+                            if withdrawingConsentId == latest.id {
+                                ProgressView()
+                            } else {
+                                Text("Withdraw consent").font(.system(size: 13, weight: .bold))
+                            }
+                        }
+                        .disabled(withdrawingConsentId != nil)
+                    }
+                } else {
+                    Text("No consent recorded yet.").font(.caption).foregroundColor(.secondary)
+                }
+                if let err = consentError {
+                    Text(err).font(.caption).foregroundColor(.secondary)
+                }
+            }
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 18).fill(Color(uiColor: .secondarySystemBackground)))
         }
     }
 

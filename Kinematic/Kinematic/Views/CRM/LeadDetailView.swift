@@ -110,6 +110,14 @@ struct LeadDetailView: View {
     /// Non-nil drives the insight drill-in sheet (`.sheet(item:)`).
     @State private var conversationDetail: ConversationDetail? = nil
 
+    // MARK: DPDP §5/§6 — consent status + withdraw
+    /// This lead's `crm_consents` ledger rows (purpose `lead_pii`), newest first.
+    @State private var consentRecords: [CRMService.CRMConsentRecord] = []
+    @State private var consentLoading = false
+    /// Id of the record currently being withdrawn (nil = none in flight).
+    @State private var withdrawingConsentId: String? = nil
+    @State private var consentError: String? = nil
+
     init(leadId: String) {
         _vm = StateObject(wrappedValue: LeadDetailViewModel(leadId: leadId))
     }
@@ -239,6 +247,7 @@ struct LeadDetailView: View {
                                  fieldOverrides: fieldOverrides)
                     // Spark & Ray: the lead's sample-invoice numbers (custom_fields.sample_invoices).
                     if SparkJourney.isActive && fieldOverrides.showSection("lead_detail.sample_invoices") { sampleInvoicesCard }
+                    consentSection(lead: lead)
                     if fieldOverrides.showSection("lead_detail.recent_updates") { recentUpdatesSection }
                     if fieldOverrides.showSection("lead_detail.record") { recordCard(lead: lead) }
                     if fieldOverrides.showSection("lead_detail.activities") { activitiesSection }
@@ -435,6 +444,7 @@ struct LeadDetailView: View {
         .task { await vm.load() }
         .task { await fieldOverrides.load() }
         .task { await loadConversations() }
+        .task { await loadConsent() }
         // Tell KINI which record is on screen so the chat answers in context.
         .onAppear {
             KiniContextHolder.shared.set(
@@ -1423,6 +1433,86 @@ struct LeadDetailView: View {
         guard !entry.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         newSampleInvoice = ""
         Task { await vm.addSampleInvoice(entry) }
+    }
+
+    // MARK: - Consent (DPDP §5/§6)
+
+    /// The most recent consent record — the one the status line and the
+    /// Withdraw button act on. `created_at` sorts descending when present;
+    /// an unparseable/missing timestamp falls back to the array's own order
+    /// (the backend's own default) rather than hiding the record.
+    private var latestConsentRecord: CRMService.CRMConsentRecord? {
+        consentRecords.max { a, b in
+            (a.createdAt ?? "") < (b.createdAt ?? "")
+        } ?? consentRecords.first
+    }
+
+    private func loadConsent() async {
+        consentLoading = true
+        defer { consentLoading = false }
+        consentRecords = (try? await CRMService.shared.getConsent(subjectType: "lead", subjectId: vm.leadId)) ?? []
+    }
+
+    private func withdrawConsent(_ id: String) async {
+        withdrawingConsentId = id
+        consentError = nil
+        do {
+            try await CRMService.shared.withdrawConsent(id: id)
+            await loadConsent()
+        } catch {
+            consentError = error.localizedDescription
+        }
+        withdrawingConsentId = nil
+    }
+
+    /// Small status card: whether this lead has given consent for the collection and processing of their
+    /// personal data (recorded at create via the `_consent` block), the method and notice version, and a
+    /// Withdraw action while consent still stands. Gated on the same `data_consent` override the Create
+    /// form's toggle uses — an admin who hid that field sees no consent card either.
+    @ViewBuilder private func consentSection(lead: Lead) -> some View {
+        let isB2C = lead.isB2c == true
+        if fieldOverrides.didLoad && !fieldOverrides.isHidden("data_consent", isB2C: isB2C) {
+            Card(title: fieldOverrides.labelFor("data_consent", defaultLabel: "Data Collection & Consent", isB2C: isB2C).uppercased()) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if consentLoading {
+                        ProgressView().tint(Brand.red)
+                    } else if let latest = latestConsentRecord {
+                        let withdrawn = latest.withdrawnAt != nil
+                        let active = latest.consented == true && !withdrawn
+                        HStack(spacing: 6) {
+                            Image(systemName: active ? "checkmark.seal.fill" : "xmark.seal.fill")
+                                .foregroundColor(active ? Brand.success : Brand.red)
+                            Text(withdrawn ? "Consent withdrawn" : (active ? "Consented" : "Not consented"))
+                                .font(.system(size: 13, weight: .semibold))
+                        }
+                        if let method = latest.method, !method.isEmpty {
+                            profileRow("Method", value: method.replacingOccurrences(of: "_", with: " ").capitalized)
+                        }
+                        if let nv = latest.noticeVersion, !nv.isEmpty {
+                            profileRow("Notice version", value: nv)
+                        }
+                        if active {
+                            Button(role: .destructive) {
+                                Task { await withdrawConsent(latest.id) }
+                            } label: {
+                                if withdrawingConsentId == latest.id {
+                                    ProgressView()
+                                } else {
+                                    Text("Withdraw consent")
+                                        .font(.system(size: 13, weight: .bold))
+                                }
+                            }
+                            .disabled(withdrawingConsentId != nil)
+                        }
+                    } else {
+                        Text("No consent recorded yet.").font(.caption).foregroundColor(.secondary)
+                    }
+                    if let err = consentError {
+                        Text(err).font(.caption).foregroundColor(.secondary)
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Recent Updates (web parity: append-only notes timeline)

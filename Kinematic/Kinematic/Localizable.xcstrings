@@ -35072,6 +35072,246 @@
           }
         }
       }
+    },
+    "Data Collection & Consent": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "डेटा संग्रह और सहमति"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಡೇಟಾ ಸಂಗ್ರಹಣೆ ಮತ್ತು ಒಪ್ಪಿಗೆ"
+          }
+        }
+      }
+    },
+    "We collect this person’s name, contact details and the information entered here to create and manage their record and to contact them, as described in our Privacy Notice. They may access, correct or erase their data, or raise a grievance, at any time.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "हम इस व्यक्ति का नाम, संपर्क विवरण और यहां दर्ज की गई जानकारी एकत्र करते हैं ताकि उनका रिकॉर्ड बनाया और प्रबंधित किया जा सके और उनसे संपर्क किया जा सके, जैसा कि हमारी गोपनीयता सूचना में बताया गया है। वे किसी भी समय अपने डेटा तक पहुंच सकते हैं, उसे सही कर सकते हैं या मिटा सकते हैं, या शिकायत दर्ज कर सकते हैं।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಈ ವ್ಯಕ್ತಿಯ ಹೆಸರು, ಸಂಪರ್ಕ ವಿವರಗಳು ಮತ್ತು ಇಲ್ಲಿ ನಮೂದಿಸಿದ ಮಾಹಿತಿಯನ್ನು ನಾವು ಅವರ ದಾಖಲೆಯನ್ನು ರಚಿಸಲು ಮತ್ತು ನಿರ್ವಹಿಸಲು ಹಾಗೂ ಅವರನ್ನು ಸಂಪರ್ಕಿಸಲು ಸಂಗ್ರಹಿಸುತ್ತೇವೆ, ನಮ್ಮ ಗೌಪ್ಯತಾ ಸೂಚನೆಯಲ್ಲಿ ವಿವರಿಸಿದಂತೆ. ಅವರು ಯಾವುದೇ ಸಮಯದಲ್ಲಿ ತಮ್ಮ ಡೇಟಾವನ್ನು ಪ್ರವೇಶಿಸಬಹುದು, ಸರಿಪಡಿಸಬಹುದು ಅಥವಾ ಅಳಿಸಬಹುದು, ಅಥವಾ ದೂರು ಸಲ್ಲಿಸಬಹುದು."
+          }
+        }
+      }
+    },
+    "Read our Privacy Notice": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "हमारी गोपनीयता सूचना पढ़ें"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನಮ್ಮ ಗೌಪ್ಯತಾ ಸೂಚನೆಯನ್ನು ಓದಿ"
+          }
+        }
+      }
+    },
+    "Consent withdrawn": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सहमति वापस ली गई"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಒಪ್ಪಿಗೆ ಹಿಂಪಡೆಯಲಾಗಿದೆ"
+          }
+        }
+      }
+    },
+    "Consented": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सहमति दी गई"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಒಪ್ಪಿಗೆ ನೀಡಲಾಗಿದೆ"
+          }
+        }
+      }
+    },
+    "Not consented": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सहमति नहीं दी गई"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಒಪ್ಪಿಗೆ ನೀಡಿಲ್ಲ"
+          }
+        }
+      }
+    },
+    "Method": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "तरीका"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ವಿಧಾನ"
+          }
+        }
+      }
+    },
+    "Notice version": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सूचना संस्करण"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಸೂಚನೆ ಆವೃತ್ತಿ"
+          }
+        }
+      }
+    },
+    "Withdraw consent": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सहमति वापस लें"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಒಪ್ಪಿಗೆ ಹಿಂಪಡೆಯಿರಿ"
+          }
+        }
+      }
+    },
+    "No consent recorded yet.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अभी तक कोई सहमति दर्ज नहीं की गई है।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಇನ್ನೂ ಯಾವುದೇ ಒಪ್ಪಿಗೆ ದಾಖಲಾಗಿಲ್ಲ."
+          }
+        }
+      }
+    },
+    "Your location during duty hours": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ड्यूटी के घंटों के दौरान आपका स्थान"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಕರ್ತವ್ಯದ ಅವಧಿಯಲ್ಲಿ ನಿಮ್ಮ ಸ್ಥಳ"
+          }
+        }
+      }
+    },
+    "Face recognition for attendance": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "उपस्थिति के लिए चेहरा पहचान"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಹಾಜರಾತಿಗಾಗಿ ಮುಖ ಗುರುತಿಸುವಿಕೆ"
+          }
+        }
+      }
+    },
+    "While you're clocked in, Kinematic records your device's location to verify your check-ins and visits. This stops the moment you check out, as described in our Privacy Notice.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जब तक आप क्लॉक-इन हैं, Kinematic आपके चेक-इन और विज़िट की पुष्टि के लिए आपके डिवाइस का स्थान रिकॉर्ड करता है। चेक-आउट करते ही यह रुक जाता है, जैसा कि हमारी गोपनीयता सूचना में बताया गया है।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ನೀವು ಕ್ಲಾಕ್-ಇನ್ ಆಗಿರುವವರೆಗೆ, ನಿಮ್ಮ ಚೆಕ್-ಇನ್ ಮತ್ತು ಭೇಟಿಗಳನ್ನು ಪರಿಶೀಲಿಸಲು Kinematic ನಿಮ್ಮ ಸಾಧನದ ಸ್ಥಳವನ್ನು ದಾಖಲಿಸುತ್ತದೆ. ನೀವು ಚೆಕ್-ಔಟ್ ಮಾಡಿದ ಕ್ಷಣದಲ್ಲಿ ಇದು ನಿಲ್ಲುತ್ತದೆ, ನಮ್ಮ ಗೌಪ್ಯತಾ ಸೂಚನೆಯಲ್ಲಿ ವಿವರಿಸಿದಂತೆ."
+          }
+        }
+      }
+    },
+    "Kinematic matches an anonymous mathematical signature of your face at check-in to confirm it's you. Your photo itself is never stored or sent — only this signature, as described in our Privacy Notice.": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kinematic चेक-इन के समय यह पुष्टि करने के लिए कि यह आप ही हैं, आपके चेहरे के एक अनाम गणितीय हस्ताक्षर का मिलान करता है। आपकी फ़ोटो कभी भी संग्रहीत या भेजी नहीं जाती — केवल यह हस्ताक्षर, जैसा कि हमारी गोपनीयता सूचना में बताया गया है।"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಇದು ನೀವೇ ಎಂದು ಖಚಿತಪಡಿಸಲು Kinematic ಚೆಕ್-ಇನ್ ಸಮಯದಲ್ಲಿ ನಿಮ್ಮ ಮುಖದ ಅನಾಮಧೇಯ ಗಣಿತೀಯ ಸಹಿಯನ್ನು ಹೋಲಿಸುತ್ತದೆ. ನಿಮ್ಮ ಫೋಟೋವನ್ನು ಎಂದಿಗೂ ಸಂಗ್ರಹಿಸಲಾಗುವುದಿಲ್ಲ ಅಥವಾ ಕಳುಹಿಸಲಾಗುವುದಿಲ್ಲ — ಕೇವಲ ಈ ಸಹಿ ಮಾತ್ರ, ನಮ್ಮ ಗೌಪ್ಯತಾ ಸೂಚನೆಯಲ್ಲಿ ವಿವರಿಸಿದಂತೆ."
+          }
+        }
+      }
+    },
+    "I understand": {
+      "localizations": {
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "समझ गया"
+          }
+        },
+        "kn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ಅರ್ಥವಾಯಿತು"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

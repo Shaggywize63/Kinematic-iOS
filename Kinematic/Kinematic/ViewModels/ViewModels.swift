@@ -270,12 +270,27 @@ class AttendanceViewModel: ObservableObject {
             return
         }
 
+        // DPDP §5 — one-time notice before this device's first GPS fix for
+        // attendance. Shown once ever; the rep taps Check In again once they
+        // dismiss it, the same "retry after resolving" shape as the location
+        // gate above.
+        if let notice = DutyConsent.noticeIfUnseen(.location) {
+            KiniAppState.shared.dutyConsentNotice = notice
+            return
+        }
+
         // Attendance rules (opt-in per client BY DATA; both are no-ops for a client that configured nothing):
         // the REQUIRED "How are you travelling today?" step comes first (location is already checked, so the rep is
         // not asked and then blocked); a client whose rule says no selfie punches with GPS only — no camera.
         if askClockInQuestionIfNeeded(isCheckIn: isCheckIn, resume: { [weak self] in self?.startFlow() }) { return }
         if !AttendanceRulesStore.shared.currentRules().selfieRequired {
             Task { await self.punchGpsOnly() }
+            return
+        }
+
+        // DPDP §5 — same one-time notice, this device's first selfie capture.
+        if let notice = DutyConsent.noticeIfUnseen(.biometric) {
+            KiniAppState.shared.dutyConsentNotice = notice
             return
         }
 
